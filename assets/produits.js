@@ -30,7 +30,7 @@ var PRODUITS = [
     id: "maison",
     nom: "Le café de la Maison",
     accroche: "La recette de famille",
-    description: "L'assemblage qui a donné son nom à la Maison. Une recette transmise, que nous gardons telle qu'elle est, torréfiée en petits lots numérotés par un artisan torréfacteur. En grains, ou moulu pour votre machine.",
+    description: "L'assemblage qui a donné son nom à la Maison. Une recette transmise, torréfiée en petits lots numérotés par un artisan torréfacteur, pour un goût que vous retrouvez de sachet en sachet. En grains, ou moulu pour votre machine.",
     image: "",
     origine: "",
     torrefaction: "",
