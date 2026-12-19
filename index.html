@@ -53,12 +53,10 @@
   <div class="bar">
     <a class="brand" href="#accueil" aria-label="Maison Bartheau Café, accueil"><span class="mark" aria-hidden="true"></span><span class="bn"><b>Maison Bartheau</b><small>Café · Pays de la Loire</small></span></a>
     <nav class="menu" id="nav" aria-label="Navigation principale">
-      <a href="#accueil" data-nav="accueil">La maison</a>
       <a href="#produits" data-nav="produits">Nos cafés</a>
-      <a href="#boutique" data-nav="boutique">Commander</a>
+      <a href="#abonnement" data-nav="abonnement">Abonnement</a>
+      <a href="#histoire" data-nav="accueil">La maison</a>
       <a href="#pro" data-nav="pro">Professionnels</a>
-      <a href="#questions" data-nav="questions">Questions</a>
-      <a href="#contact" data-nav="contact">Contact</a>
     </nav>
     <div class="tools">
       <button class="iconbtn" id="themeBtn" type="button" aria-label="Changer le thème clair ou sombre"><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
@@ -70,160 +68,139 @@
 
 <main id="haut">
   <!-- ================= ACCUEIL ================= -->
-  <section class="band w herowrap" data-page="accueil">
-    <div class="in hero hero-split">
-      <div>
-        <p class="eyebrow">Maison de café · Pays de la Loire</p>
-        <h1>Le café qui porte un nom <em>de famille.</em></h1>
-        <p class="lead">Une recette transmise, torréfiée en petits lots numérotés par un artisan torréfacteur, en grains ou moulue pour votre machine, et livrée partout en France, jusqu'à votre tasse.</p>
+  <section class="hero2" id="accueil-hero" data-page="accueil">
+    <div class="hero2-in">
+      <div class="hero2-txt">
+        <p class="kicker">Maison de café · Pays de la Loire</p>
+        <h1>Le café qui porte<br>un nom <em>de famille.</em></h1>
+        <p class="hero2-lead">Une recette transmise, torréfiée en petits lots par un artisan torréfacteur. En grains, ou moulue sur mesure pour votre machine.</p>
         <div class="cta">
-          <a class="btn solid" href="#boutique">Commander mon café <span class="arr" aria-hidden="true">→</span></a>
-          <a class="btn" href="#offres">Découvrir l'abonnement</a>
+          <a class="btn gold" href="#produits">Découvrir nos cafés <span class="arr" aria-hidden="true">→</span></a>
+          <a class="btn ghost" href="#abonnement">L'abonnement</a>
         </div>
-        <div class="hero-meta">
-          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>Point relais offert dès 1 kg</span>
-          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Paiement sécurisé</span>
-          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></svg>Rétractation 14 jours</span>
-        </div>
+        <p class="hero2-price"><b>11,90 €</b> le sachet de 250 g · <b>39 €</b> le kilo</p>
       </div>
-      <div class="stage">
-        <div class="label"><img src="logo.jpg" alt="Étiquette Maison Bartheau Café, torréfaction artisanale" width="640" height="530" fetchpriority="high"></div>
-        <div class="seal" aria-label="11,90 euros le sachet de 250 grammes"><span><b>11,90 €</b><small>le sachet<br>250 g</small></span></div>
+      <div class="hero2-vis">
+        <img src="assets/img/hero-sachet.jpg" alt="Sachet Le café de la Maison, Maison Bartheau Café" width="1200" height="1400" fetchpriority="high">
       </div>
     </div>
+    <a class="scrollcue" href="#cafes" aria-label="Découvrir la suite"><span></span></a>
   </section>
 
-  <section class="band g slim" aria-label="En bref" data-page="accueil">
-    <div class="strip">
-      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/></svg><b>Recette de famille</b><span>Héritée, faite pour aujourd'hui</span></div>
-      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><b>Petits lots</b><span>Numérotés et datés</span></div>
-      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10l-1 5H8zM8 8h8v4a4 4 0 0 1-8 0zM9 21h6M12 16v5"/></svg><b>Moulu pour vous</b><span>Selon votre machine</span></div>
-      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.4-6-11a6 6 0 0 1 12 0c0 5.6-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/></svg><b>Pays de la Loire</b><span>Livré dans toute la France</span></div>
-    </div>
+  <section class="assure" aria-label="Nos engagements" data-page="accueil">
+    <ul class="assure-in">
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/></svg><span><b>Recette de famille</b>Héritée, faite pour aujourd'hui</span></li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l-1 5H8zM8 8h8v4a4 4 0 0 1-8 0zM9 21h6M12 16v5"/></svg><span><b>Mouture sur mesure</b>Selon votre machine</span></li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg><span><b>Point relais offert</b>Dès 1 kg, partout en France</span></li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg><span><b>Paiement sécurisé</b>Carte, Apple Pay, Google Pay</span></li>
+    </ul>
   </section>
 
-  <section class="band w" id="histoire" data-page="accueil">
-    <div class="in center">
-      <p class="eyebrow">La maison</p>
-      <p class="statement">Une recette qui a un nom, une famille <em>et une région.</em> Nous en prenons soin pour que vous retrouviez son goût de sachet en sachet, et nous la faisons grandir avec de nouveaux cafés.</p>
-      <div class="bento" style="text-align:left">
-        <div class="tile"><span class="num" aria-hidden="true">I</span><span class="k">La recette</span><span class="v">Transmise dans la famille.</span><p>L'assemblage qui a donné son nom à la Maison, et le point de départ des cafés qui viendront ensuite.</p></div>
-        <div class="tile"><span class="num" aria-hidden="true">II</span><span class="k">Les lots</span><span class="v">Petites séries, numérotées.</span><p>Numéro de lot et date de durabilité sur chaque sachet : vous savez toujours d'où vient votre café.</p></div>
-        <div class="tile"><span class="num" aria-hidden="true">III</span><span class="k">Le sachet</span><span class="v">250 g, grains ou moulu.</span><p>Le bon format pour profiter d'un café toujours frais : refermez bien le sachet après chaque usage.</p></div>
-        <div class="tile"><span class="num" aria-hidden="true">IV</span><span class="k">L'adresse</span><span class="v">Pays de la Loire.</span><p>Livraison dans toute la France, retrait ou remise en main propre possible sur rendez-vous.</p></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="band g" id="cafes" data-page="accueil">
+  <section class="sec cream" id="cafes" data-page="accueil">
     <div class="in">
-      <div class="center">
-        <p class="eyebrow">Nos cafés</p>
-        <h2>La collection <em>de la Maison.</em></h2>
-        <p class="lead">Chaque café a son caractère. Découvrez-les, puis choisissez le vôtre, en grains ou moulu pour votre machine.</p>
+      <div class="sec-head">
+        <p class="kicker">La collection</p>
+        <h2>Nos <em>cafés.</em></h2>
+        <p class="lead">Le café de la Maison ouvre la collection. D'autres cafés suivront, chacun avec son caractère.</p>
       </div>
       <div class="pgrid" id="prodGridHome" data-max="3"></div>
-      <div class="cta" style="justify-content:center;margin-top:36px"><a class="btn" href="#produits">Voir tous nos cafés <span class="arr" aria-hidden="true">→</span></a></div>
+      <div class="cta center-cta"><a class="btn line" href="#produits">Voir toute la collection <span class="arr" aria-hidden="true">→</span></a></div>
     </div>
   </section>
 
-  <section class="band w" id="procede" data-page="accueil">
-    <div class="in center">
-      <p class="eyebrow">Du grain à la tasse</p>
-      <h2>Chaque commande passe <em>entre nos mains.</em></h2>
-      <p class="lead">La Maison choisit ses grains, confie leur torréfaction à un artisan torréfacteur qui suit sa recette, puis prépare et expédie elle-même chaque commande.</p>
-      <ol class="process">
-        <li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="12" rx="6" ry="8.5" transform="rotate(30 12 12)"/><path d="M8.5 18c3-2.5 3.5-8.5 7-12"/></svg></span><b>Sélection</b><span>Des grains choisis auprès d'importateurs pour la recette de la Maison.</span></li>
-        <li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c2 3-2 4 0 7M8 5c1.5 2-1.5 3 0 5M16 5c1.5 2-1.5 3 0 5"/><path d="M4 13h16l-1.5 6a2 2 0 0 1-2 1.5h-9a2 2 0 0 1-2-1.5z"/></svg></span><b>Torréfaction</b><span>Confiée à un artisan torréfacteur, en petits lots, selon notre recette.</span></li>
-        <li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12l-1 4H7zM7 7h10l1 13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z"/><circle cx="12" cy="13" r="2"/></svg></span><b>Ensachage</b><span>Sachet de 250 g, numéro de lot et date imprimés.</span></li>
-        <li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10l-1 5H8zM8 8h8v4a4 4 0 0 1-8 0zM9 21h6M12 16v5"/></svg></span><b>Mouture</b><span>À la demande, réglée pour votre machine.</span></li>
-        <li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg></span><b>Envoi</b><span>Colis suivi, ou remise en main propre.</span></li>
+  <section class="sec paper" id="histoire" data-page="accueil">
+    <div class="in edito">
+      <figure class="edito-vis"><img src="assets/img/sachets-duo.jpg" alt="Le sachet du café de la Maison, face et dos" width="1500" height="1000" loading="lazy"></figure>
+      <div class="edito-txt">
+        <p class="kicker">La maison</p>
+        <h2>Une recette, une famille, <em>une région.</em></h2>
+        <p>Maison Bartheau Café est née d'une recette transmise dans la famille. Nous en prenons soin pour que vous retrouviez son goût de sachet en sachet, et nous la faisons grandir avec de nouveaux cafés.</p>
+        <p>La Maison choisit ses grains auprès d'importateurs, confie leur torréfaction à un artisan torréfacteur qui suit sa recette, puis prépare et expédie elle-même chaque commande depuis les Pays de la Loire.</p>
+        <dl class="facts">
+          <div><dt>250 g</dt><dd>en grains ou moulu</dd></div>
+          <div><dt>Petits lots</dt><dd>numérotés et datés</dd></div>
+          <div><dt>France</dt><dd>livrée partout</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec noir" id="procede" data-page="accueil">
+    <div class="in">
+      <div class="sec-head">
+        <p class="kicker">Du grain à la tasse</p>
+        <h2>Chaque commande passe <em>entre nos mains.</em></h2>
+      </div>
+      <ol class="steps2">
+        <li><span class="n">01</span><b>Sélection</b><p>Des grains choisis auprès d'importateurs pour la recette de la Maison.</p></li>
+        <li><span class="n">02</span><b>Torréfaction</b><p>Confiée à un artisan torréfacteur, en petits lots, selon notre recette.</p></li>
+        <li><span class="n">03</span><b>Ensachage</b><p>Sachet de 250 g, numéro de lot et date imprimés.</p></li>
+        <li><span class="n">04</span><b>Mouture</b><p>À la demande, réglée pour votre machine.</p></li>
+        <li><span class="n">05</span><b>Envoi</b><p>Point relais, domicile, ou remise en main propre.</p></li>
       </ol>
     </div>
   </section>
 
-  <section class="band g" id="machine" data-page="accueil">
-    <div class="in split">
+  <section class="sec cream" id="abonnement" data-page="accueil">
+    <div class="in">
+      <div class="sec-head">
+        <p class="kicker">L'abonnement</p>
+        <h2>Ne manquez <em>jamais de café.</em></h2>
+        <p class="lead">Livré tous les mois ou toutes les deux semaines. Prélevé à chaque livraison, jamais d'avance, et résiliable en ligne à tout moment.</p>
+      </div>
+      <div class="tiers">
+        <div class="tier"><span class="tier-k">Sans engagement</span><b class="tier-v">Libre</b><p>Vous arrêtez quand vous voulez.</p></div>
+        <div class="tier"><span class="tier-k">3 mois</span><b class="tier-v">−5 %</b><p>sur chaque sachet</p></div>
+        <div class="tier feat"><span class="tier-tag">Le plus avantageux</span><span class="tier-k">6 mois</span><b class="tier-v">−10 %</b><p>sur chaque sachet</p></div>
+        <div class="tier"><span class="tier-k">12 mois</span><b class="tier-v">−15 %</b><p>sur chaque sachet</p></div>
+      </div>
+      <div class="cta center-cta"><a class="btn gold" href="#boutique" data-abo>Composer mon abonnement <span class="arr" aria-hidden="true">→</span></a></div>
+    </div>
+  </section>
+
+  <section class="sec paper" id="machine" data-page="accueil">
+    <div class="in split2">
       <div>
-        <p class="eyebrow">Mouture sur mesure</p>
+        <p class="kicker">Mouture sur mesure</p>
         <h2>Dites-nous votre machine. <em>Nous moulons le reste.</em></h2>
-        <p class="muted">Indiquez la marque et le modèle au moment de commander. Nous préparons la bonne mouture : fine pour un expresso, moyenne pour un filtre, grosse pour un piston. Si votre machine a un broyeur intégré, nous vous conseillons les grains.</p>
-        <div class="grind" aria-hidden="true"><i style="width:4px;height:4px"></i><i style="width:5px;height:5px"></i><i style="width:7px;height:7px"></i><i style="width:9px;height:9px"></i><i style="width:12px;height:12px"></i><i style="width:15px;height:15px"></i></div>
-        <p class="note">De la plus fine à la plus grosse.</p>
-        <div class="cta" style="margin-top:24px"><a class="btn solid" href="#boutique">Choisir ma mouture <span class="arr" aria-hidden="true">→</span></a></div>
+        <p class="lead left">Indiquez la marque et le modèle au moment de commander : fine pour un expresso, moyenne pour un filtre, grosse pour un piston. Avec un broyeur intégré, nous vous conseillons les grains.</p>
+        <div class="cta"><a class="btn gold" href="#boutique">Choisir ma mouture <span class="arr" aria-hidden="true">→</span></a></div>
       </div>
-      <div class="matches" aria-label="Exemples de mouture selon la machine">
-        <div><b>De'Longhi Dedica</b><span>Fine</span></div>
-        <div><b>Bialetti Moka Express</b><span>Fine à moyenne</span></div>
-        <div><b>Hario V60</b><span>Moyenne à fine</span></div>
-        <div><b>Moccamaster KBG</b><span>Moyenne</span></div>
-        <div><b>Bodum Chambord</b><span>Grosse</span></div>
-        <div><b>Philips, Krups, Sage avec broyeur</b><span>Grains</span></div>
-        <p>Exemples. Le sélecteur de commande couvre une quarantaine de modèles courants, et tous les autres en saisie libre.</p>
-      </div>
+      <ul class="grindlist" aria-label="Exemples de mouture selon la machine">
+        <li><b>De'Longhi Dedica</b><span>Fine</span></li>
+        <li><b>Bialetti Moka Express</b><span>Fine à moyenne</span></li>
+        <li><b>Hario V60</b><span>Moyenne à fine</span></li>
+        <li><b>Moccamaster KBG</b><span>Moyenne</span></li>
+        <li><b>Bodum Chambord</b><span>Grosse</span></li>
+        <li><b>Machine avec broyeur</b><span>Grains</span></li>
+      </ul>
     </div>
   </section>
 
-  <section class="band w" id="offres" data-page="accueil">
+  <section class="sec cream" id="preparer" data-page="accueil">
     <div class="in">
-      <div class="center">
-        <p class="eyebrow">Nos formules</p>
-        <h2>Comme vous aimez <em>le boire.</em></h2>
-        <p class="lead">À l'unité pour essayer, en abonnement pour ne jamais en manquer, ou en volume pour votre établissement.</p>
-      </div>
-      <div class="offers">
-        <div class="ocard">
-          <span class="k">Particuliers</span>
-          <h3>Le sachet</h3>
-          <div class="pp">11,90 €<small>le sachet de 250 g</small></div>
-          <ul><li><b>Duo 2 × 250 g : 22 €</b> · <b>le kilo : 39 €</b></li><li>En grains ou moulu pour votre machine</li><li>Point relais offert dès 1 kg (4 sachets)</li><li>Fidélité : 1 sachet offert tous les 10</li></ul>
-          <a class="btn solid" href="#boutique">Commander <span class="arr" aria-hidden="true">→</span></a>
-        </div>
-        <div class="ocard feat">
-          <span class="tag">Le plus avantageux</span>
-          <span class="k">Abonnement</span>
-          <h3>Le rituel</h3>
-          <div class="pp">−15 %<small>jusqu'à, sur 12 mois</small></div>
-          <ul><li>Livré tous les mois ou toutes les 2 semaines</li><li>Payé au fil des livraisons, jamais d'avance</li><li>Prix garanti pendant tout l'engagement</li><li>Formule sans engagement disponible</li></ul>
-          <a class="btn solid" href="#boutique" data-abo>Je m'abonne <span class="arr" aria-hidden="true">→</span></a>
-        </div>
-        <div class="ocard">
-          <span class="k">Cafés, hôtels, restaurants</span>
-          <h3>Professionnels</h3>
-          <div class="pp" style="font-size:2.2rem">Un seul prix</div>
-          <ul><li>Dégustation offerte, sur votre machine</li><li>Même tarif dès le premier kilo</li><li>Livraison locale, paiement à 30 jours</li></ul>
-          <a class="btn" href="#pro">Espace professionnels <span class="arr" aria-hidden="true">→</span></a>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="band g" id="preparer" data-page="accueil">
-    <div class="in">
-      <div class="center">
-        <p class="eyebrow">Le guide de la Maison</p>
+      <div class="sec-head">
+        <p class="kicker">Le guide de la Maison</p>
         <h2>Réussir sa tasse, <em>à chaque fois.</em></h2>
-        <p class="lead">Des repères simples pour commencer. Ajustez ensuite selon votre goût : un peu plus de café pour plus de corps, un peu moins pour plus de douceur.</p>
       </div>
-      <div class="brew">
-        <div class="brewc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 10h11v4a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 11h1.5a2 2 0 0 1 0 4H16M4 21h14"/><g class="steam"><path d="M8 7c0-1 1-1 1-2"/><path d="M11 7c0-1 1-1 1-2"/><path d="M14 7c0-1 1-1 1-2"/></g></svg><b>Expresso</b>
-          <dl><dt>Mouture</dt><dd>Fine</dd><dt>Café</dt><dd>16 à 18 g</dd><dt>En tasse</dt><dd>35 à 40 g</dd><dt>Extraction</dt><dd>25 à 30 s</dd></dl></div>
-        <div class="brewc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8l-1 7H9zM9 10l-3 11h12l-3-11M16 5h2.5l-1 3"/></svg><b>Italienne</b>
-          <dl><dt>Mouture</dt><dd>Fine à moyenne</dd><dt>Filtre</dt><dd>Rempli, non tassé</dd><dt>Eau</dt><dd>Sous la valve</dd><dt>Feu</dt><dd>Doux à moyen</dd></dl></div>
-        <div class="brewc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14l-5 8v3h-4v-3z"/><path d="M7 19h10M8 15h8v4H8z"/></svg><b>Filtre</b>
-          <dl><dt>Mouture</dt><dd>Moyenne</dd><dt>Dosage</dt><dd>60 g par litre</dd><dt>Eau</dt><dd>92 à 96 °C</dd><dt>Temps</dt><dd>4 à 5 min</dd></dl></div>
-        <div class="brewc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6h11v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1zM17 9h1.5a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5H17M11.5 2v10M8 12h7"/></svg><b>Piston</b>
-          <dl><dt>Mouture</dt><dd>Grosse</dd><dt>Dosage</dt><dd>30 g pour 50 cl</dd><dt>Eau</dt><dd>Juste frémissante</dd><dt>Infusion</dt><dd>4 min</dd></dl></div>
+      <div class="brew2">
+        <div><b>Expresso</b><dl><dt>Mouture</dt><dd>Fine</dd><dt>Café</dt><dd>16 à 18 g</dd><dt>Extraction</dt><dd>25 à 30 s</dd></dl></div>
+        <div><b>Italienne</b><dl><dt>Mouture</dt><dd>Fine à moyenne</dd><dt>Filtre</dt><dd>Plein, non tassé</dd><dt>Feu</dt><dd>Doux à moyen</dd></dl></div>
+        <div><b>Filtre</b><dl><dt>Mouture</dt><dd>Moyenne</dd><dt>Dosage</dt><dd>60 g par litre</dd><dt>Eau</dt><dd>92 à 96 °C</dd></dl></div>
+        <div><b>Piston</b><dl><dt>Mouture</dt><dd>Grosse</dd><dt>Dosage</dt><dd>30 g pour 50 cl</dd><dt>Infusion</dt><dd>4 minutes</dd></dl></div>
       </div>
     </div>
   </section>
 
-  <section class="band k" data-page="accueil">
-    <div class="in final">
-      <span class="mark bigmark" aria-hidden="true"></span>
-      <h2>Votre prochaine tasse <em>vous attend.</em></h2>
-      <p class="lead">Composez votre panier en deux minutes et payez en toute sécurité : carte bancaire, Apple Pay ou Google Pay.</p>
-      <div class="cta" style="justify-content:center"><a class="btn solid" href="#boutique">Commander mon café <span class="arr" aria-hidden="true">→</span></a><a class="btn" href="#contact">Nous écrire</a></div>
+  <section class="sec noir protease" data-page="accueil">
+    <div class="in split2">
+      <div>
+        <p class="kicker">Cafés, hôtels, restaurants</p>
+        <h2>Servez le café <em>de la Maison.</em></h2>
+        <p class="lead left">Un tarif professionnel unique, une dégustation sur votre machine et une livraison adaptée à votre rythme.</p>
+        <div class="cta"><a class="btn gold" href="#pro">Espace professionnels <span class="arr" aria-hidden="true">→</span></a></div>
+      </div>
+      <div class="final-mark"><span class="mark" aria-hidden="true"></span></div>
     </div>
   </section>
 
@@ -548,7 +525,7 @@
 <script src="assets/site.js"></script>
 <script>
 (function(){
-  var PAGES = ["accueil","produits","boutique","pro","questions","contact","compte"], ALIAS = {cafes:"accueil", histoire:"accueil", machine:"accueil", haut:"accueil", procede:"accueil", offres:"accueil", preparer:"accueil"};
+  var PAGES = ["accueil","produits","boutique","pro","questions","contact","compte"], ALIAS = {abonnement:"accueil", cafes:"accueil", histoire:"accueil", machine:"accueil", haut:"accueil", procede:"accueil", offres:"accueil", preparer:"accueil"};
   var FK = "bc-fid";
   function fLoad(){ try{ var o = JSON.parse(localStorage.getItem(FK) || "null"); if(o && o.orders) return o; }catch(e){} return {orders:[]}; }
   function fSave(o){ try{ localStorage.setItem(FK, JSON.stringify(o)); }catch(e){} }

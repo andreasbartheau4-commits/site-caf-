@@ -32,6 +32,15 @@ window.BCOffre = function(p, id){ var L = window.BCOffres(p); return L.filter(fu
   var root = document.documentElement;
   var $ = function(i){ return document.getElementById(i); };
 
+  /* ---- Bandeau d'annonce (toutes les pages) ---- */
+  var hdr = document.querySelector(".barwrap");
+  if(hdr && !document.querySelector(".annonce") && !document.body.hasAttribute("data-nocart")){
+    var an = document.createElement("div"); an.className = "annonce"; an.setAttribute("role", "note");
+    var seuil = window.BCRelaisOffert ? BCRelaisOffert() : null;
+    an.innerHTML = (seuil ? "Point relais offert dès 1&nbsp;kg" : "Livraison partout en France") + '<span aria-hidden="true">·</span>Paiement sécurisé<span class="opt" aria-hidden="true">·</span><span class="opt">Expédié depuis les Pays de la Loire</span>';
+    hdr.parentNode.insertBefore(an, hdr);
+  }
+
   /* ---- Thème ---- */
   var tb = $("themeBtn");
   if(tb){

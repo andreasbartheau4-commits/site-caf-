@@ -56,6 +56,7 @@
     if(lastFocus && lastFocus.focus) lastFocus.focus();
   }
   btn.addEventListener("click", open);
+  window.addEventListener("hashchange", function(){ if(!dr.hidden) close(); }); // retour du navigateur : on referme
   ov.addEventListener("click", close);
   $("mcClose").addEventListener("click", close);
   dr.addEventListener("click", function(e){ if(e.target.closest("[data-mc-close]")) close(); });
