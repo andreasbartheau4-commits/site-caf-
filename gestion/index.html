@@ -803,7 +803,7 @@ function docVars(doc, kind) {
 function logEmail(o) { state.emails.unshift({ id: uid(), date: today(), ts: Date.now(), ...o }); state.emails = state.emails.slice(0, 300); }
 
 /* compose : ouvre la fenêtre d'envoi. types = liste de modèles proposés */
-function compose({ type, types, to, vars, ref, onSent }) {
+function compose({ type, types, to, vars, ref, onSent, attach }) {
   types = types || [type];
   let cur = type;
   const build = () => { const t = tpl(cur); return { subject: fill(t.subject, vars), body: fill(t.body, vars) }; };
@@ -818,8 +818,9 @@ function compose({ type, types, to, vars, ref, onSent }) {
         <div class="field full"><label>Objet</label><input id="mSub" value="${esc(m.subject)}"></div>
         <div class="field full"><label>Message</label><textarea id="mBody" rows="16">${esc(m.body)}</textarea></div>
       </div>
+      ${attach ? `<div class="row" style="margin-top:12px;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)"><span style="color:var(--accent)">${icon('file')}</span><span style="flex:1;min-width:0"><b class="small">${esc((attach.kind === 'devis' ? 'Devis ' : attach.kind === 'avoir' ? 'Avoir ' : 'Facture ') + (attach.doc.numero || ''))}.pdf</b><span class="small muted" style="display:block">${envoiDirect() ? 'joint automatiquement à l\'email' : 'à joindre : télécharge-le puis glisse-le dans ton email'}</span></span>${envoiDirect() ? '<label class="check small" style="margin:0"><input type="checkbox" id="mAtt" checked> Joindre</label>' : ''}<button class="btn sm" data-x="pdf">${icon('download')}PDF</button></div>` : ''}
       ${GM.compte && !envoiDirect() ? `<div class="note warn small" style="margin-top:12px">Envoi direct désactivé : Claude est relié à <b>${esc(GM.compte)}</b>, pas à ${esc(S().gmailCompte || 'la boîte de l\'entreprise')}. Pour envoyer en un clic depuis la boîte de l'entreprise, connecte-la dans claude.ai → Paramètres → Connecteurs → Gmail.</div>` : ''}
-      <p class="small muted" style="margin:10px 0 0">${S().sigGmail ? '✉️ Ta signature avec logo est ajoutée par Gmail. ' : '✉️ « Copier » copie le message avec ta signature et ton logo, prêt à coller. '}💡 Pour joindre le devis ou la facture : bouton « PDF » sur le document, puis glisse le fichier dans ton email.</p>`,
+      <p class="small muted" style="margin:10px 0 0">${S().sigGmail ? '✉️ Ta signature avec logo est ajoutée par Gmail. ' : '✉️ « Copier » copie le message avec ta signature et ton logo, prêt à coller. '}</p>`,
     foot: `<button class="btn" data-x="copy">Copier</button><button class="btn" data-x="mark">Marquer comme envoyé</button><a class="btn" data-x="mailto" href="#">Ma messagerie</a><a class="btn ${envoiDirect() ? '' : 'pri'}" data-x="gmail" href="#" target="_blank" rel="noopener" title="Depuis ${esc(S().gmailCompte || 'ton compte Gmail')}">${envoiDirect() ? 'Ouvrir dans Gmail' : 'Envoyer avec Gmail'}</a>${envoiDirect() ? `<button class="btn pri" data-x="direct">${icon('mail')}Envoyer maintenant</button>` : ''}`,
     mount(box) {
       const sel = $('#mTpl', box);
@@ -839,12 +840,14 @@ function compose({ type, types, to, vars, ref, onSent }) {
             const logo = style === 'mini' ? SIG_MONO : SIG_LOGO;
             html = html.split(style === 'mini' ? SITE_MONO : SITE_LOGO).join(logo);
             if (html.includes(logo)) { html = html.split(logo).join('cid:att0'); att.push({ content: logo.split(',')[1], filename: style === 'mini' ? 'maison-bartheau.png' : 'maison-bartheau-logo.png', mimeType: 'image/png', inline: true }); }
+            if (attach && $('#mAtt', box) && $('#mAtt', box).checked) { btn.textContent = 'Création du PDF…'; try { const pdf = await docPdf(attach.kind, attach.doc); att.push({ content: pdf.base64, filename: pdf.filename, mimeType: 'application/pdf' }); } catch (e) { btn.disabled = false; btn.innerHTML = icon('mail') + 'Envoyer maintenant'; return toast('Le PDF n\'a pas pu être créé : décoche « Joindre » ou réessaie'); } btn.textContent = 'Envoi…'; }
             const mcp = await claude.use('mcp');
             const r = await mcp.callTool('Gmail', 'send_message', { to: [to], subject: su, body: bo, htmlBody: html, includeSignature: !!S().sigGmail, ...(att.length ? { attachments: att } : {}) });
             logEmail({ type: cur, to, subject: su, ref, direct: true, gmailId: ((r && r.payload) || {}).id || '' }); onSent && onSent(cur); save(); closeModal(); render(); toast('Email envoyé ✔');
           } catch (e) { btn.disabled = false; btn.innerHTML = icon('mail') + 'Envoyer maintenant'; toast(e && e.code === 'not_in_manifest' ? 'Gmail n\'est pas autorisé pour l\'envoi : réessaie et accepte la demande' : 'Envoi impossible pour le moment, réessaie ou utilise « Ouvrir dans Gmail »'); }
           return;
         }
+        if (how === 'pdf') { downloadPdf(attach.kind, attach.doc, $('[data-x=pdf]', box)); return; }
         if (how === 'copy') {
           const fallback = () => { const ta = $('#mBody', box); ta.focus(); ta.select(); toast('Copie bloquée ici : le texte est sélectionné, fais Ctrl+C / Copier'); };
           copyRich(richEmail(bo, cur === 'commande_fournisseur' ? 'mini' : 'full'), bo, fallback);
@@ -854,7 +857,7 @@ function compose({ type, types, to, vars, ref, onSent }) {
         onSent && onSent(cur);
         save(); if (how === 'mark') { closeModal(); render(); } else setTimeout(() => { if (box.isConnected) closeModal(); render(); }, 50); toast(how === 'mark' ? 'Marqué comme envoyé ✔' : 'Email ouvert et noté dans le journal ✔');
       };
-      $$('[data-x]', box).forEach(b => b.addEventListener('click', e => { if (['copy', 'mark', 'direct'].includes(b.dataset.x)) e.preventDefault(); links(); done(b.dataset.x); }));
+      $$('[data-x]', box).forEach(b => b.addEventListener('click', e => { if (['copy', 'mark', 'direct', 'pdf'].includes(b.dataset.x)) e.preventDefault(); links(); done(b.dataset.x); }));
     }
   });
 }
@@ -1323,7 +1326,7 @@ ACT.newFacture = id => editDoc('facture', null, newDoc('facture', id && client(i
 const getD = id => state.devis.find(d => d.id === id), getF = id => state.factures.find(f => f.id === id);
 
 ACT.envoyerDevis = id => { const d = getD(id); const c = client(d.clientId) || {};
-  compose({ type: 'devis_envoi', to: c.email, vars: docVars(d, 'devis'), ref: d.numero, onSent: () => { if (d.statut === 'brouillon') { d.statut = 'envoye'; d.envoyeLe = today(); } } }); };
+  compose({ type: 'devis_envoi', to: c.email, vars: docVars(d, 'devis'), ref: d.numero, attach: { kind: 'devis', doc: d }, onSent: () => { if (d.statut === 'brouillon') { d.statut = 'envoye'; d.envoyeLe = today(); } } }); };
 ACT.relancerDevis = id => { const d = getD(id); const c = client(d.clientId) || {};
   compose({ type: 'devis_relance', to: c.email, vars: docVars(d, 'devis'), ref: d.numero, onSent: () => { (d.relances = d.relances || []).push({ date: today() }); } }); };
 ACT.accepterDevis = id => { const d = getD(id); d.statut = 'accepte'; d.accepteLe = today(); save(); render(); const c = client(d.clientId) || {};
@@ -1352,11 +1355,11 @@ function finaliser(f) {
 }
 ACT.envoyerFacture = id => { const f = getF(id); const c = client(f.clientId) || {};
   if (f.statut === 'brouillon') { finaliser(f); save(); render(); toast(`Facture validée : ${f.numero}`); }
-  compose({ type: 'facture_envoi', to: c.email, vars: docVars(f, 'facture'), ref: f.numero }); };
+  compose({ type: 'facture_envoi', to: c.email, vars: docVars(f, 'facture'), ref: f.numero, attach: { kind: 'facture', doc: f } }); };
 ACT.relancerFacture = id => { const f = getF(id); const c = client(f.clientId) || {}; const lvl = Math.min(3, (f.relances || []).length + 1);
-  compose({ type: 'relance_' + lvl, types: ['relance_1', 'relance_2', 'relance_3'], to: c.email, vars: docVars(f, 'facture'), ref: f.numero, onSent: t => { (f.relances = f.relances || []).push({ date: today(), niveau: +t.slice(-1) || lvl }); } }); };
+  compose({ type: 'relance_' + lvl, types: ['relance_1', 'relance_2', 'relance_3'], to: c.email, vars: docVars(f, 'facture'), ref: f.numero, attach: { kind: 'facture', doc: f }, onSent: t => { (f.relances = f.relances || []).push({ date: today(), niveau: +t.slice(-1) || lvl }); } }); };
 ACT.merci = id => { const f = getF(id); const c = client(f.clientId) || {};
-  compose({ type: 'paiement_recu', to: c.email, vars: docVars(f, 'facture'), ref: f.numero, onSent: () => { f.merciPending = false; } }); };
+  compose({ type: 'paiement_recu', to: c.email, vars: docVars(f, 'facture'), ref: f.numero, attach: { kind: 'facture', doc: f }, onSent: () => { f.merciPending = false; } }); };
 ACT.paiement = id => { const f = getF(id); const rst = reste(f);
   openModal({ title: `Paiement — facture ${esc(f.numero)}`, body: `
     <div class="fg"><div class="field"><label>Date d'encaissement</label><input type="date" name="date" value="${today()}"></div>
@@ -1390,7 +1393,7 @@ function menu(title, items) {
 }
 
 /* ----- impression ----- */
-function printDoc(kind, d) {
+function printDoc(kind, d, opts) {
   const s = S(); const c = client(d.clientId) || {}; const t = totals(d); const isA = kind === 'avoir'; const isF = kind === 'facture'; const st = isA ? '' : isF ? fStatus(d) : dStatus(d);
   const orig = isA ? getF(d.factureId) : null;
   const adr = [s.adresse, [s.cp, s.ville].filter(Boolean).join(' ')].filter(Boolean);
@@ -1421,17 +1424,47 @@ function printDoc(kind, d) {
     <div class="legal">${legal.join('<br>')}</div></div>`;
   const name = `${isA ? 'Avoir' : isF ? 'Facture' : 'Devis'} ${d.numero || 'brouillon'} - ${c.nom || ''}`.trim();
   const docHtml = $('#print').innerHTML;
+  if (opts && opts.silent) return { name, docHtml };
   openModal({ title: esc(name), wide: true,
     body: `<iframe id="docFrame" title="Aperçu du document" style="display:block;width:100%;height:70vh;border:1px solid var(--line);border-radius:10px;background:#fff"></iframe>`,
-    foot: `<span class="small muted" style="margin-right:auto;align-self:center">${isArt() ? 'Télécharge le document, ouvre-le puis Imprimer → Enregistrer en PDF.' : 'Imprimer → « Enregistrer en PDF » pour obtenir le fichier.'}</span><button class="btn" data-dl>Télécharger</button>${isArt() ? '' : '<button class="btn pri" data-pr>Imprimer / PDF</button>'}`,
+    foot: `<span class="small muted" style="margin-right:auto;align-self:center">${'Le PDF est aussi joint automatiquement quand tu envoies le document par email depuis l\'app.'}</span><button class="btn" data-dl>${icon('download')}Télécharger le PDF</button>${isArt() ? '' : '<button class="btn pri" data-pr>Imprimer / PDF</button>'}`,
     mount(b) {
       const fr = $('#docFrame', b); fr.srcdoc = standaloneDoc(name, docHtml, false);
       fr.onload = () => { try { const h = fr.contentDocument.documentElement.scrollHeight; if (h) fr.style.height = Math.min(h + 4, Math.max(innerHeight * 0.72, 420)) + 'px'; } catch (e) { } };
       const pr = $('[data-pr]', b); if (pr) pr.onclick = () => { const old = document.title; document.title = name; window.print(); document.title = old; };
-      $('[data-dl]', b).onclick = () => download(name.replace(/[\\/:*?"<>|]/g, '') + '.html', standaloneDoc(name, docHtml), 'text/html');
+      $('[data-dl]', b).onclick = e => downloadPdf(kind, d, e.currentTarget);
     } });
 }
 
+const PDF_LIB = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+/* fabrique le PDF d'un devis, d'une facture ou d'un avoir : { name, filename, base64, blob } */
+async function docPdf(kind, d) {
+  const { name, docHtml } = printDoc(kind, d, { silent: true });
+  // rendu dans un cadre isolé : seuls les styles du document s'appliquent (comme le fichier téléchargé)
+  const box = document.createElement('iframe');
+  box.setAttribute('aria-hidden', 'true'); box.tabIndex = -1;
+  box.style.cssText = 'position:absolute;left:-12000px;top:0;width:760px;height:1200px;border:0;background:#fff';
+  document.body.appendChild(box);
+  try {
+    // la bibliothèque PDF est chargée dans le cadre : elle ne voit que les styles du document
+    await new Promise((res, rej) => { box.onload = res; box.srcdoc = standaloneDoc(name, docHtml, false).replace('padding:28px', 'padding:0').replace('<\/head>', `<script src="${PDF_LIB}"><\/script><\/head>`); setTimeout(() => rej(new Error('pdf')), 15000); });
+    const fw = box.contentWindow, fd = box.contentDocument; if (!fw.html2pdf) throw new Error('pdf');
+    if (fd.fonts && fd.fonts.ready) await Promise.race([fd.fonts.ready, new Promise(r => setTimeout(r, 2500))]);
+    const el = fd.querySelector('.doc');
+    const opts = fw.JSON.parse(JSON.stringify({ margin: [12, 12, 14, 12], filename: name + '.pdf', image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, backgroundColor: '#ffffff', logging: false }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'] } }));
+    const w = fw.html2pdf().set(opts).from(el);
+    const uri = await w.outputPdf('datauristring');
+    const base64 = uri.slice(uri.indexOf(',') + 1);
+    const bin = atob(base64); const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return { name, filename: name.replace(/[\\/:*?"<>|]/g, '') + '.pdf', base64, blob: new Blob([u8], { type: 'application/pdf' }) };
+  } finally { box.remove(); }
+}
+async function downloadPdf(kind, d, btn) {
+  const lbl = btn && btn.innerHTML; if (btn) { btn.disabled = true; btn.textContent = 'Préparation du PDF…'; }
+  try { const pdf = await docPdf(kind, d); await download(pdf.filename, pdf.blob, 'application/pdf'); }
+  catch (e) { toast('PDF indisponible pour le moment : le document est téléchargé en page web'); const { name, docHtml } = printDoc(kind, d, { silent: true }); download(name.replace(/[\\/:*?"<>|]/g, '') + '.html', standaloneDoc(name, docHtml), 'text/html'); }
+  finally { if (btn) { btn.disabled = false; btn.innerHTML = lbl; } }
+}
 function standaloneDoc(title, inner, autoPrint = true) {
   const css = [...document.querySelectorAll('style')].map(x => x.textContent).join('\n').split('\n').filter(l => l.trim().startsWith('.doc')).join('\n');
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(title)}</title><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet"><style>html{color-scheme:light}body{margin:0;padding:28px;background:#fff;color:#111}table{width:100%;border-collapse:collapse}th,td{text-align:left}.n{text-align:right}@page{margin:14mm}@media print{body{padding:0}}${css}@media (max-width:620px){body{padding:14px}.doc .top{flex-direction:column}.doc .who,.doc .to{width:auto!important}.doc .meta{text-align:left}.doc .tot{width:auto}.doc .sign div{width:100%}}<\/style><\/head><body>${inner}${autoPrint ? '<script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script>' : ''}<\/body><\/html>`;
@@ -2070,7 +2103,7 @@ ACT.pdfAvoir = id => printDoc('avoir', getA(id));
 ACT.moreAvoir = id => { const a = getA(id); const c = client(a.clientId) || {};
   menu(`Avoir ${a.numero}`, [
     ['Voir / télécharger le PDF', () => printDoc('avoir', a)],
-    ['Envoyer au client par email', () => compose({ type: 'avoir_envoi', to: c.email, vars: { ...docVars(a, 'avoir'), facture: (getF(a.factureId) || {}).numero || '', motif: a.motif }, ref: a.numero })],
+    ['Envoyer au client par email', () => compose({ type: 'avoir_envoi', to: c.email, vars: { ...docVars(a, 'avoir'), facture: (getF(a.factureId) || {}).numero || '', motif: a.motif }, ref: a.numero, attach: { kind: 'avoir', doc: a } })],
     !a.rembourse && ['Marquer remboursé aujourd\'hui', () => { a.rembourse = true; a.rembourseLe = today(); a.mode = a.mode || 'Virement'; save(); render(); toast('Remboursement enregistré'); }],
     a.rembourse && ['Annuler le remboursement (déduire de la facture)', () => { a.rembourse = false; a.rembourseLe = ''; save(); render(); }],
     ['Supprimer', () => confirmBox(`Supprimer l'avoir ${esc(a.numero)} ? Préfère le garder : il fait partie de ta comptabilité.`, () => { state.avoirs = state.avoirs.filter(x => x.id !== id); save(); render(); }, 'Supprimer'), 'danger'],
