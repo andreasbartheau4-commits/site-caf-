@@ -813,13 +813,14 @@ function compose({ type, types, to, vars, ref, onSent }) {
     body: `
       ${types.length > 1 ? `<div class="field" style="margin-bottom:12px"><label>Modèle</label><select id="mTpl">${types.map(x => `<option value="${x}" ${x === cur ? 'selected' : ''}>${esc(tpl(x).nom)}</option>`).join('')}</select></div>` : ''}
       <div class="fg">
-        ${S().gmailCompte ? `<div class="field full small muted" style="margin-bottom:-4px">De : <b style="color:var(--ink)">${esc(S().gmailCompte)}</b> (compte Gmail de l'entreprise)</div>` : ''}
+        ${S().gmailCompte ? `<div class="field full small muted" style="margin-bottom:-4px">De : <b style="color:var(--ink)">${esc(S().gmailCompte)}</b> ${envoiDirect() ? '<span class="badge b-ok" style="margin-left:4px">envoi direct activé</span>' : '(compte Gmail de l\'entreprise)'}</div>` : ''}
         <div class="field full"><label>À</label><input id="mTo" type="email" value="${esc(to || '')}" placeholder="adresse@client.fr"></div>
         <div class="field full"><label>Objet</label><input id="mSub" value="${esc(m.subject)}"></div>
         <div class="field full"><label>Message</label><textarea id="mBody" rows="16">${esc(m.body)}</textarea></div>
       </div>
+      ${GM.compte && !envoiDirect() ? `<div class="note warn small" style="margin-top:12px">Envoi direct désactivé : Claude est relié à <b>${esc(GM.compte)}</b>, pas à ${esc(S().gmailCompte || 'la boîte de l\'entreprise')}. Pour envoyer en un clic depuis la boîte de l'entreprise, connecte-la dans claude.ai → Paramètres → Connecteurs → Gmail.</div>` : ''}
       <p class="small muted" style="margin:10px 0 0">${S().sigGmail ? '✉️ Ta signature avec logo est ajoutée par Gmail. ' : '✉️ « Copier » copie le message avec ta signature et ton logo, prêt à coller. '}💡 Pour joindre le devis ou la facture : bouton « PDF » sur le document, puis glisse le fichier dans ton email.</p>`,
-    foot: `<button class="btn" data-x="copy">Copier</button><button class="btn" data-x="mark">Marquer comme envoyé</button><a class="btn" data-x="mailto" href="#">Ma messagerie</a><a class="btn pri" data-x="gmail" href="#" target="_blank" rel="noopener" title="Depuis ${esc(S().gmailCompte || 'ton compte Gmail')}">Envoyer avec Gmail</a>`,
+    foot: `<button class="btn" data-x="copy">Copier</button><button class="btn" data-x="mark">Marquer comme envoyé</button><a class="btn" data-x="mailto" href="#">Ma messagerie</a><a class="btn ${envoiDirect() ? '' : 'pri'}" data-x="gmail" href="#" target="_blank" rel="noopener" title="Depuis ${esc(S().gmailCompte || 'ton compte Gmail')}">${envoiDirect() ? 'Ouvrir dans Gmail' : 'Envoyer avec Gmail'}</a>${envoiDirect() ? `<button class="btn pri" data-x="direct">${icon('mail')}Envoyer maintenant</button>` : ''}`,
     mount(box) {
       const sel = $('#mTpl', box);
       if (sel) sel.onchange = () => { cur = sel.value; const n = build(); $('#mSub', box).value = n.subject; $('#mBody', box).value = n.body; };
@@ -828,8 +829,22 @@ function compose({ type, types, to, vars, ref, onSent }) {
         $('[data-x=gmail]', box).href = `${gmailBase()}?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(su)}&body=${encodeURIComponent(bo)}`;
         $('[data-x=mailto]', box).href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(su)}&body=${encodeURIComponent(bo)}`; };
       box.addEventListener('input', links); box.addEventListener('change', links); links();
-      const done = how => {
+      const done = async how => {
         const { to, su, bo } = val();
+        if (how === 'direct') {
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return toast('Indique une adresse email valide');
+          const btn = $('[data-x=direct]', box); btn.disabled = true; btn.textContent = 'Envoi…';
+          try {
+            const style = cur === 'commande_fournisseur' ? 'mini' : 'full'; let html = richEmail(bo, style); const att = [];
+            const logo = style === 'mini' ? SIG_MONO : SIG_LOGO;
+            html = html.split(style === 'mini' ? SITE_MONO : SITE_LOGO).join(logo);
+            if (html.includes(logo)) { html = html.split(logo).join('cid:att0'); att.push({ content: logo.split(',')[1], filename: style === 'mini' ? 'maison-bartheau.png' : 'maison-bartheau-logo.png', mimeType: 'image/png', inline: true }); }
+            const mcp = await claude.use('mcp');
+            const r = await mcp.callTool('Gmail', 'send_message', { to: [to], subject: su, body: bo, htmlBody: html, includeSignature: !!S().sigGmail, ...(att.length ? { attachments: att } : {}) });
+            logEmail({ type: cur, to, subject: su, ref, direct: true, gmailId: ((r && r.payload) || {}).id || '' }); onSent && onSent(cur); save(); closeModal(); render(); toast('Email envoyé ✔');
+          } catch (e) { btn.disabled = false; btn.innerHTML = icon('mail') + 'Envoyer maintenant'; toast(e && e.code === 'not_in_manifest' ? 'Gmail n\'est pas autorisé pour l\'envoi : réessaie et accepte la demande' : 'Envoi impossible pour le moment, réessaie ou utilise « Ouvrir dans Gmail »'); }
+          return;
+        }
         if (how === 'copy') {
           const fallback = () => { const ta = $('#mBody', box); ta.focus(); ta.select(); toast('Copie bloquée ici : le texte est sélectionné, fais Ctrl+C / Copier'); };
           copyRich(richEmail(bo, cur === 'commande_fournisseur' ? 'mini' : 'full'), bo, fallback);
@@ -839,7 +854,7 @@ function compose({ type, types, to, vars, ref, onSent }) {
         onSent && onSent(cur);
         save(); if (how === 'mark') { closeModal(); render(); } else setTimeout(() => { if (box.isConnected) closeModal(); render(); }, 50); toast(how === 'mark' ? 'Marqué comme envoyé ✔' : 'Email ouvert et noté dans le journal ✔');
       };
-      $$('[data-x]', box).forEach(b => b.addEventListener('click', e => { if (b.dataset.x === 'copy' || b.dataset.x === 'mark') e.preventDefault(); links(); done(b.dataset.x); }));
+      $$('[data-x]', box).forEach(b => b.addEventListener('click', e => { if (['copy', 'mark', 'direct'].includes(b.dataset.x)) e.preventDefault(); links(); done(b.dataset.x); }));
     }
   });
 }
@@ -1768,7 +1783,10 @@ function orderVars(o) {
     lignes: o.details, montant_ttc: eur(o.total) + (o.ttc ? ' TTC' : ' HT'), frais_envoi: livr ? '[à compléter]' : 'aucun, retrait en main propre',
     suivi: livr ? 'Numéro de suivi : [à compléter]' : 'Elle vous attend : convenons ensemble du moment de la remise en main propre.' };
 }
-const GM = { st: 'init', err: '', last: 0, busy: false };
+const GM = { st: 'init', err: '', last: 0, busy: false, compte: '' };
+const compteDe = url => { const m = String(url || '').match(/authuser=([^&#]+)/); return m ? decodeURIComponent(m[1]).toLowerCase() : ''; };
+/* envoi direct possible seulement si Claude est relié à la boîte de l'entreprise */
+const envoiDirect = () => !!GM.compte && GM.compte === String(S().gmailCompte || '').trim().toLowerCase();
 const GM_QUERY = '("COMMANDE MAISON BARTHEAU" OR "COMMANDE PROFESSIONNELLE MAISON BARTHEAU" OR "ABONNEMENT MAISON BARTHEAU" OR "NOUVELLE COMMANDE PAYÉE" OR "NOUVEL ABONNEMENT" OR "LIVRAISON D\'ABONNEMENT À PRÉPARER" OR "ABONNEMENT TERMINÉ" OR subject:"Demande de dégustation" OR subject:"Demande d\'accès professionnel") newer_than:1y';
 async function gmailSync(manual) {
   if (GM.busy) return; if (!isArt()) { GM.st = 'local'; if (manual) toast('Disponible dans la version en ligne de l\'app'); render(); return; }
@@ -1777,6 +1795,9 @@ async function gmailSync(manual) {
   GM.busy = true; GM.st = 'sync'; if (route() === 'commandes') render();
   try {
     const r = await mcp.callTool('Gmail', 'search_threads', { query: GM_QUERY, pageSize: 50, view: 'THREAD_VIEW_MINIMAL' });
+    if (!GM.compte) { let t0 = (((r && r.payload) || {}).threads || [])[0];
+      if (!t0) { const r0 = await mcp.callTool('Gmail', 'search_threads', { query: 'in:anywhere', pageSize: 1, view: 'THREAD_VIEW_METADATA_ONLY' }).catch(() => null); t0 = (((r0 && r0.payload) || {}).threads || [])[0]; }
+      if (t0) GM.compte = compteDe(t0.viewUrl || ((t0.messages || [])[0] || {}).viewUrl); }
     const threads = ((r && r.payload) || {}).threads || []; let added = 0;
     // suivi message par message : un même fil Gmail peut contenir plusieurs commandes (même référence, renvoi…)
     const vus = new Set(state.msgVus || []); const tn = state.threadN = state.threadN || {}; const ign = state.commandesIgnorees || [];
@@ -1827,7 +1848,7 @@ function gmailBanner() {
   const btn = GM.busy ? '<button class="btn sm" disabled>Lecture…</button>' : `<button class="btn sm pri" data-act="gmailSync">${GM.st === 'arelier' ? 'Relier Gmail' : 'Actualiser'}</button>`;
   const msg = {
     init: 'Connexion à Gmail…', sync: 'Lecture des emails de commande…',
-    ok: `✓ Gmail relié. Vérifié à ${new Date(GM.last).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}${GM.stats ? ` : ${GM.stats.trouves} email${GM.stats.trouves > 1 ? 's' : ''} de commande trouvé${GM.stats.trouves > 1 ? 's' : ''}${GM.stats.supprimes ? `, dont ${GM.stats.supprimes} que tu as supprimé${GM.stats.supprimes > 1 ? 's' : ''} (onglet « Supprimées » pour les récupérer)` : ''}` : ''}. Nouvelle vérification toutes les 10 minutes.`,
+    ok: `✓ Gmail relié${GM.compte ? ` (${esc(GM.compte)})` : ''}${envoiDirect() ? ', envoi direct activé' : ''}. Vérifié à ${new Date(GM.last).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}${GM.stats ? ` : ${GM.stats.trouves} email${GM.stats.trouves > 1 ? 's' : ''} de commande trouvé${GM.stats.trouves > 1 ? 's' : ''}${GM.stats.supprimes ? `, dont ${GM.stats.supprimes} que tu as supprimé${GM.stats.supprimes > 1 ? 's' : ''} (onglet « Supprimées » pour les récupérer)` : ''}` : ''}. Nouvelle vérification toutes les 10 minutes.`,
     arelier: 'Relie ta boîte Gmail une fois : les commandes du site arriveront ici toutes seules.',
     refuse: "L'accès à Gmail a été refusé pour cette page. Tu peux le rétablir dans le menu Autorisations de la page.",
     indispo: "Gmail n'est pas relié à cette version de l'app. Colle le texte d'un email de commande avec le bouton ci-dessus.",
