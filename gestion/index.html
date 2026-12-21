@@ -564,6 +564,7 @@ const KEY = 'maison-bartheau-gestion-v1';
 const DEFAULT_SETTINGS = {
   nom: 'Maison Bartheau', proprio: 'Andréas Bartheau', fonction: 'Fondateur', ligneBas: 'Cafés de spécialité · Pays de la Loire', instagram: '', sigGmail: false, sigStyle: 'full', activiteDesc: '', adresse: '11 la Guilbaudière', cp: '44650', ville: 'Legé', siret: '133 098 566 00010', logoHeberge: false, tvaIntra: '', email: 'maisonbartheau.cafe@gmail.com', gmailCompte: 'maisonbartheau.cafe@gmail.com', tel: '06 13 91 54 97', site: 'www.maisonbartheau.com', iban: '', bic: '',
   regimeTva: 'franchise', tvaPeriode: 'mensuel', urssafPeriode: 'trimestriel',
+  acreStatut: '', acreDebut: '', acreDemandeLe: '',
   tauxVente: 12.3, tauxService: 21.2, vl: false, tauxVlVente: 1, tauxVlService: 1.7, tauxIR: 0, abattVente: 71, abattService: 50, objectifMois: 0,
   plafondVente: 188700, plafondService: 77700, seuilTvaVente: 85000, seuilTvaService: 37500,
   docLogo: 'petit', delaiPaiement: 30, validiteDevis: 30, prefixDevis: 'D', prefixFacture: 'F',
@@ -715,9 +716,22 @@ function periods(year, mode, kind) {
   else for (let q = 0; q < 4; q++) out.push({ key: `${kind}-${year}-T${q + 1}`, label: `T${q + 1} ${year}`, from: ymd(year, q * 3, 1), to: ymd(year, q * 3 + 3, 0), due: kind === 'tva' ? ymd(year, q * 3 + 3, 24) : ymd(year, q * 3 + 4, 0) });
   return out;
 }
+/* ACRE : du début d'activité à la fin du 3e trimestre civil suivant ; réduction de 25 % (création depuis le 1er juillet 2026) ou 50 % avant */
+const ACRE_URL = 'https://www.autoentrepreneur.urssaf.fr/portail/accueil/une-question/toutes-les-fiches-pratiques/demander-lacre.html';
+function acreInfo() {
+  const s = S(); if (!s.acreStatut || !s.acreDebut) return null;
+  const d = new Date(s.acreDebut + 'T12:00'); const q = Math.floor(d.getMonth() / 3);
+  return { debut: s.acreDebut, fin: ymd(d.getFullYear(), q * 3 + 12, 0), reduc: s.acreDebut >= '2026-07-01' ? 25 : 50, limite: addDays(s.acreDebut, 60), actif: s.acreStatut === 'accordee', statut: s.acreStatut };
+}
+function cotisations(from, to) {
+  const s = S(); const a = acreInfo(); const cot = (x, y, k) => { if (x > y) return 0; const e = encaissements(x, y); return (e.vente * s.tauxVente / 100 + e.service * s.tauxService / 100) * k; };
+  if (!a || !a.actif || to < a.debut || from > a.fin) return r2(cot(from, to, 1));
+  const k = 1 - a.reduc / 100; const d1 = from > a.debut ? from : a.debut, d2 = to < a.fin ? to : a.fin;
+  return r2(cot(from, addDays(d1, -1), 1) + cot(d1, d2, k) + cot(addDays(d2, 1), to, 1));
+}
 function urssafCalc(p) {
   const e = encaissements(p.from, p.to); const s = S();
-  const cot = e.vente * s.tauxVente / 100 + e.service * s.tauxService / 100;
+  const cot = cotisations(p.from, p.to);
   const vl = s.vl ? e.vente * s.tauxVlVente / 100 + e.service * s.tauxVlService / 100 : 0;
   return { ...e, cot: r2(cot), vl: r2(vl), total: r2(cot + vl) };
 }
@@ -1076,6 +1090,10 @@ function tasks() {
     if (o.statut === 'nouvelle') out.push({ p: 0, kind: 'bad', title: `${isDemande(o) ? 'Nouvelle demande' : 'Nouvelle commande'} du site — ${o.client.etab || o.client.nom || o.client.email || 'client'}`, sub: `${orderLabel(o)}${o.total ? ' · ' + eur(o.total) : ''} · reçue le ${fdate(o.recu)}`, act: isDemande(o) ? 'repondreDemande' : 'confirmerCommande', id: o.id, btn: isDemande(o) ? 'Répondre' : 'Confirmer' });
     if (o.statut === 'confirmee' && !isDemande(o)) out.push({ p: o.paye ? 0 : 1, kind: o.paye ? 'bad' : 'warn', title: `${o.paye ? (o.type === 'renouvellement' ? "Livraison d'abonnement à préparer" : 'Commande payée à préparer') : 'À préparer et expédier'} — ${o.client.etab || o.client.nom || 'client'}`, sub: `${orderLabel(o)}${o.total ? ' · ' + eur(o.total) : ''} · ${o.paye ? 'payée le ' + fdate(o.recu) : 'confirmée le ' + fdate(o.confirmeLe || o.recu)}`, act: 'expedierCommande', id: o.id, btn: 'Expédiée' });
   }
+  const ac = acreInfo();
+  if (s.acreStatut === 'a_demander' && !s.acreDebut) out.push({ p: 0, kind: 'bad', title: 'ACRE : indique ta date de début d\'activité', sub: 'Elle figure sur ton justificatif d\'immatriculation. Le délai pour demander l\'ACRE en dépend.', href: '#urssaf', btn: 'Indiquer' });
+  if (ac && ac.statut === 'a_demander') { const j = daysBetween(t, ac.limite); out.push({ p: 0, kind: j < 0 ? 'bad' : j <= 15 ? 'bad' : 'warn', title: j < 0 ? `ACRE : le délai est dépassé depuis le ${fdate(ac.limite)}` : `Demander l'ACRE avant le ${fdate(ac.limite)}`, sub: j < 0 ? 'Contacte vite l\'URSSAF pour vérifier si ta demande est encore possible.' : `Plus que ${j} jour${j > 1 ? 's' : ''} · formulaire à envoyer depuis ton espace URSSAF`, act: 'acreDemande', id: '', btn: 'Voir comment' }); }
+  if (ac && ac.statut === 'demandee' && s.acreDemandeLe && daysBetween(s.acreDemandeLe, t) > 31) out.push({ p: 1, kind: 'ok', title: 'ACRE : sans réponse depuis un mois, elle est accordée', sub: 'L\'absence de réponse de l\'URSSAF sous un mois vaut accord.', act: 'acreSet', id: 'accordee', btn: 'Marquer accordée' });
   const low = lowStock();
   const byF = {}; low.forEach(p => { const k = p.fournisseur || 'Fournisseur non renseigné'; (byF[k] = byF[k] || []).push(p); });
   Object.entries(byF).forEach(([fo, ps]) => out.push({ p: 1, kind: 'warn', title: `Stock bas : ${ps.length} article${ps.length > 1 ? 's' : ''} chez ${fo}`, sub: ps.map(p => `${p.nom} (${num(p.qte)} ${p.unite || ''})`).join(', '), act: 'commander', id: fo, btn: 'Commander' }));
@@ -1635,12 +1653,44 @@ ACT.decl = key => { state.declarations[key] = { date: today() }; save(); render(
 ACT.undecl = key => { delete state.declarations[key]; save(); render(); };
 
 /* ----- URSSAF ----- */
+function acreCard() {
+  const s = S(); const a = acreInfo(); const st = s.acreStatut;
+  const lbl = { '': ['Non concerné', 'b-mut'], a_demander: ['À demander', 'b-bad'], demandee: ['Demandée, en attente', 'b-warn'], accordee: ['Accordée', 'b-ok'], refusee: ['Refusée', 'b-mut'] }[st] || ['Non concerné', 'b-mut'];
+  const taux = a ? `ventes ${num(r2(s.tauxVente * (1 - a.reduc / 100)))} % au lieu de ${num(s.tauxVente)} %` : '';
+  const info = !st ? 'Aide aux créateurs : cotisations URSSAF réduites au démarrage (moins de 26 ans, demandeurs d\'emploi, RSA…).'
+    : !s.acreDebut ? 'Indique ta date de début d\'activité : elle figure sur ton justificatif d\'immatriculation (avis de situation SIRENE ou Kbis).'
+    : st === 'a_demander' ? `À demander <b>avant le ${fdate(a.limite)}</b> (60 jours après le début d'activité). Réduction de ${a.reduc} % : ${taux}, jusqu'au ${fdate(a.fin)}.`
+    : st === 'demandee' ? `Demandée${s.acreDemandeLe ? ' le ' + fdate(s.acreDemandeLe) : ''}. Réponse sous un mois : sans réponse, elle est accordée.${s.acreDemandeLe ? ` Accord tacite le ${fdate(addDays(s.acreDemandeLe, 31))}.` : ''}`
+    : st === 'accordee' ? `Cotisations réduites de ${a.reduc} % du ${fdate(a.debut)} au ${fdate(a.fin)} : ${taux}. Les montants de cette page en tiennent compte.`
+    : 'L\'ACRE n\'a pas été accordée : les taux normaux s\'appliquent.';
+  return `<div class="card" style="margin-bottom:16px"><div class="sec-title"><h2>ACRE ${badge(lbl)}</h2><div class="row">${st === 'a_demander' ? `<button class="btn sm pri" data-act="acreDemande">Comment la demander</button><button class="btn sm" data-act="acreSet" data-id="demandee">J'ai envoyé ma demande</button>` : ''}${st === 'demandee' ? `<button class="btn sm pri" data-act="acreSet" data-id="accordee">Elle est accordée</button><button class="btn sm" data-act="acreSet" data-id="refusee">Refusée</button>` : ''}<button class="btn sm ghost" data-act="acreEdit">Modifier</button></div></div>
+    <p style="margin:0" class="small">${info}</p></div>`;
+}
+ACT.acreDemande = () => { const a = acreInfo();
+  openModal({ title: 'Demander l\'ACRE', body: `<ol style="margin:0;padding-left:20px;display:grid;gap:8px">
+    <li>Télécharge le formulaire de demande d'ACRE sur <a href="${ACRE_URL}" target="_blank" rel="noopener">autoentrepreneur.urssaf.fr</a>.</li>
+    <li>Remplis-le et signe-le.</li>
+    <li>Connecte-toi à ton espace auto-entrepreneur et envoie-le par la <b>messagerie</b>, avec ton justificatif d'immatriculation (avis de situation SIRENE ou Kbis) et ta pièce d'identité (elle prouve que tu as moins de 26 ans).</li>
+    <li>Reviens ici et clique « J'ai envoyé ma demande ».</li></ol>
+    ${a ? `<div class="note ${daysBetween(today(), a.limite) <= 15 ? 'warn' : ''}" style="margin-top:14px">Date limite : <b>${fdate(a.limite)}</b>${daysBetween(today(), a.limite) >= 0 ? ` (dans ${daysBetween(today(), a.limite)} jours)` : ' : dépassée'}.</div>` : ''}`,
+    foot: `<button class="btn" data-close2>Fermer</button><a class="btn pri" href="${ACRE_URL}" target="_blank" rel="noopener">Ouvrir le site de l'URSSAF</a>`,
+    mount(b) { $('[data-close2]', b).onclick = closeModal; } }); };
+ACT.acreSet = st => { state.settings.acreStatut = st; if (st === 'demandee' && !state.settings.acreDemandeLe) state.settings.acreDemandeLe = today(); save(); render(); toast({ demandee: 'Demande d\'ACRE notée ✔', accordee: 'ACRE accordée : cotisations recalculées ✔', refusee: 'Noté' }[st] || 'Enregistré'); };
+ACT.acreEdit = () => { const s = S();
+  openModal({ title: 'ACRE', body: `<div class="fg">
+    <div class="field"><label for="ac_st">Statut</label><select id="ac_st"><option value="">Non concerné</option><option value="a_demander" ${s.acreStatut === 'a_demander' ? 'selected' : ''}>À demander</option><option value="demandee" ${s.acreStatut === 'demandee' ? 'selected' : ''}>Demandée, en attente</option><option value="accordee" ${s.acreStatut === 'accordee' ? 'selected' : ''}>Accordée</option><option value="refusee" ${s.acreStatut === 'refusee' ? 'selected' : ''}>Refusée</option></select></div>
+    <div class="field"><label for="ac_d">Date de début d'activité</label><input type="date" id="ac_d" value="${s.acreDebut || ''}"></div>
+    <div class="field"><label for="ac_dd">Demande envoyée le</label><input type="date" id="ac_dd" value="${s.acreDemandeLe || ''}"></div></div>
+    <p class="small muted" style="margin:12px 0 0">La date de début d'activité figure sur ton justificatif d'immatriculation. Elle fixe le délai de demande (60 jours) et la fin de l'ACRE.</p>`,
+    foot: `<button class="btn" data-close2>Annuler</button><button class="btn pri" data-ok>Enregistrer</button>`,
+    mount(b) { $('[data-close2]', b).onclick = closeModal; $('[data-ok]', b).onclick = () => { Object.assign(state.settings, { acreStatut: $('#ac_st', b).value, acreDebut: $('#ac_d', b).value, acreDemandeLe: $('#ac_dd', b).value }); save(); closeModal(); render(); toast('ACRE enregistrée ✔'); }; } }); };
 VIEW.urssaf = () => {
   const s = S(); const y = ui.year; const ps = periods(y, s.urssafPeriode, 'urssaf'); const rows = ps.map(p => ({ p, c: urssafCalc(p) }));
   const tot = rows.reduce((a, { c }) => ({ ca: a.ca + c.ca, total: a.total + c.total }), { ca: 0, total: 0 });
   const next = rows.find(({ p }) => !state.declarations[p.key] && p.to < today()) || rows.find(({ p }) => p.from <= today() && p.to >= today());
   const yearTabs = `<div class="tabs">${[new Date().getFullYear() - 1, new Date().getFullYear()].map(v => `<button class="${v === y ? 'on' : ''}" data-act="year" data-id="${v}">${v}</button>`).join('')}</div>`;
   return `<div class="head"><div><h1>URSSAF</h1><p>Micro-entreprise · déclaration ${s.urssafPeriode === 'mensuel' ? 'mensuelle' : 'trimestrielle'} du CA encaissé</p></div>${yearTabs}</div>
+  ${acreCard()}
   <div class="grid g4" style="margin-bottom:16px">
     <div class="card kpi"><div class="l">CA encaissé ${y}</div><div class="v">${eur(tot.ca)}</div></div>
     <div class="card kpi"><div class="l">Cotisations ${y}${s.vl ? ' + impôt (VL)' : ''}</div><div class="v">${eur(tot.total)}</div><div class="s">${tot.ca ? Math.round(tot.total / tot.ca * 1000) / 10 + ' % du CA' : ''}</div></div>
@@ -1651,7 +1701,7 @@ VIEW.urssaf = () => {
     return `<tr style="${future ? 'opacity:.45' : ''}"><td><b>${p.label}</b>${cur ? '<div class="small muted">en cours</div>' : ''}</td><td class="n">${eur(c.vente)}</td><td class="n">${eur(c.service)}</td><td class="n">${eur(c.cot)}</td>${s.vl ? `<td class="n">${eur(c.vl)}</td>` : ''}<td class="n"><b>${eur(c.total)}</b></td><td>${fdate(p.due)}${late ? ' ' + badge(['En retard', 'b-bad']) : ''}</td>
     <td>${future || cur ? '' : d ? `${badge(['Le ' + fdate(d.date), 'b-ok'])} <button class="btn sm ghost" data-act="undecl" data-id="${p.key}">↺</button>` : `<button class="btn sm" data-act="copyUrssaf" data-id="${p.key}">Copier</button> <button class="btn sm pri" data-act="decl" data-id="${p.key}">Déclarée ✓</button>`}</td></tr>`; }).join('')}
   </tbody></table></div>
-  <p class="small muted" style="margin:12px 0 0">Calcul sur les paiements encaissés (date de paiement), montants HT. Taux utilisés : ventes ${num(s.tauxVente)} %, prestations ${num(s.tauxService)} %${s.vl ? `, versement libératoire ${num(s.tauxVlVente)} % / ${num(s.tauxVlService)} %` : ''} — modifiables dans les <a href="#reglages">réglages</a>. Déclare sur autoentrepreneur.urssaf.fr.</p></div>`;
+  <p class="small muted" style="margin:12px 0 0">Calcul sur les paiements encaissés (date de paiement), montants HT. Taux utilisés : ventes ${num(s.tauxVente)} %, prestations ${num(s.tauxService)} %${acreInfo() && acreInfo().actif ? ` (réduits de ${acreInfo().reduc} % pendant l'ACRE, jusqu'au ${fdate(acreInfo().fin)})` : ''}${s.vl ? `, versement libératoire ${num(s.tauxVlVente)} % / ${num(s.tauxVlService)} %` : ''} — modifiables dans les <a href="#reglages">réglages</a>. Déclare sur autoentrepreneur.urssaf.fr.</p></div>`;
 };
 ACT.copyUrssaf = key => { const s = S(); const [, y, k] = key.split('-'); const p = periods(+y, s.urssafPeriode, 'urssaf').find(x => x.key === key); const c = urssafCalc(p);
   navigator.clipboard?.writeText(`Déclaration URSSAF ${p.label}\nVentes de marchandises (BIC) : ${Math.round(c.vente)} €\nPrestations de services : ${Math.round(c.service)} €\nCotisations estimées : ${eur(c.total)}`).then(() => toast('Montants copiés (arrondis à l\'euro)'), () => toast('Copie impossible')); };
@@ -1661,7 +1711,7 @@ function poche(from, to) {
   const s = S(); const e = encaissements(from, to); const d = depenses(from, to);
   const achats = r2(state.achats.filter(a => inRange(a.date, from, to)).reduce((x, a) => x + (+a.ht || 0) + achatTva(a), 0));
   const frais = r2(state.frais.filter(f => inRange(f.date, from, to)).reduce((x, f) => x + (+f.ttc || 0), 0));
-  const cot = r2(e.vente * s.tauxVente / 100 + e.service * s.tauxService / 100);
+  const cot = cotisations(from, to);
   const impot = r2(s.vl ? e.vente * s.tauxVlVente / 100 + e.service * s.tauxVlService / 100
     : (e.vente * (1 - s.abattVente / 100) + e.service * (1 - s.abattService / 100)) * (+s.tauxIR || 0) / 100);
   const tva = s.regimeTva === 'reel' ? Math.max(0, tvaCalc({ from, to }).net) : 0;
@@ -2393,6 +2443,7 @@ function echeances(from, to) {
   if (s.regimeTva === 'reel') for (const p of [...periods(y, s.tvaPeriode, 'tva'), ...periods(y + 1, s.tvaPeriode, 'tva')]) if (!state.declarations[p.key]) push(p.due, `Déclaration TVA ${p.label}`, p.due < t ? 'bad' : 'warn', '#tva');
   for (const l of state.lots || []) { if (l.statut === 'envoye') push(addDays(l.date, +s.delaiFacon || 10), `Retour du façonnier attendu · ${l.numero}`, 'mut', '#production'); if (l.dlc) push(l.dlc, `DLUO du lot ${l.numero}`, 'mut', '#production'); }
   for (const a of abonnementsList().filter(a => a.actif && a.prochaine)) { let d = a.prochaine; const step = /2 semaines/.test(a.rythme) ? 14 : 30; let n = 0; while (d <= to && n++ < 60) { push(d, `Livraison abonnement · ${a.client}`, 'ok', '#abonnements'); d = addDays(d, step); } }
+  const ac = acreInfo(); if (ac) { if (ac.statut === 'a_demander') push(ac.limite, 'Date limite de demande de l\'ACRE', ac.limite < t ? 'bad' : 'warn', '#urssaf'); if (ac.actif) push(ac.fin, `Fin de l'ACRE (cotisations réduites de ${ac.reduc} %)`, 'info', '#urssaf'); }
   for (const a of state.achats) if (!a.paye) push(addDays(a.date, 30), `À régler · ${a.fournisseur} · ${eur(+a.ht + achatTva(a))}`, 'mut', '#achats');
   for (const o of state.commandes || []) if (o.statut === 'confirmee' && !['fin', 'degustation', 'acces'].includes(o.type)) { const d = addDays(o.confirmeLe || o.recu, 2); push(d < t ? t : d, `Expédier ${o.ref || 'la commande'} · ${o.client.nom || ''}`, 'warn', '#commandes'); }
   return ev.sort((a, b) => a.date.localeCompare(b.date));
@@ -2489,7 +2540,7 @@ VIEW.comptabilite = () => {
   } else if (tab === 'achats') {
     body = ach.length ? `<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Type</th><th>Fournisseur</th><th>Nature</th><th class="n">HT</th><th class="n">TVA</th><th class="n">TTC</th><th>Règlement</th><th>Justificatif</th></tr></thead><tbody>${ach.map(r => `<tr><td>${fdate(r.date)}</td><td class="small">${r.type}</td><td>${esc(r.tiers || '—')}</td><td class="small">${esc(r.nature)}</td><td class="n">${eur(r.ht)}</td><td class="n">${eur(r.tva)}</td><td class="n">${eur(r.ttc)}</td><td>${r.statut === 'Réglé' ? badge(['Réglé', 'b-ok']) : badge(['À régler', 'b-warn'])}</td><td class="small">${r.type === 'Frais' ? (r.justif === 'Oui' ? 'Oui' : '<span style="color:var(--warn)">Manquant</span>') : ''}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="4">Total ${y}</td><td class="n">${eur(ach.reduce((x, r) => x + r.ht, 0))}</td><td class="n">${eur(ach.reduce((x, r) => x + r.tva, 0))}</td><td class="n">${eur(totA)}</td><td colspan="2"></td></tr></tfoot></table></div>` : emptyBox('Aucun achat', `Les achats et frais de ${y} s'inscrivent ici automatiquement.`);
   } else if (tab === 'recap') {
-    const rows = [...Array(12)].map((_, m) => { const a = ymd(y, m, 1), b = ymd(y, m + 1, 0); const r = rec.filter(x => inRange(x.date, a, b)).reduce((s, x) => s + x.montant, 0); const d = ach.filter(x => inRange(x.date, a, b)).reduce((s, x) => s + x.ttc, 0); const e = encaissements(a, b); const c = e.vente * S().tauxVente / 100 + e.service * S().tauxService / 100; return { m, r, d, c, res: r - d - c }; });
+    const rows = [...Array(12)].map((_, m) => { const a = ymd(y, m, 1), b = ymd(y, m + 1, 0); const r = rec.filter(x => inRange(x.date, a, b)).reduce((s, x) => s + x.montant, 0); const d = ach.filter(x => inRange(x.date, a, b)).reduce((s, x) => s + x.ttc, 0); const c = cotisations(a, b); return { m, r, d, c, res: r - d - c }; });
     body = `<div class="tbl-wrap"><table><thead><tr><th>Mois</th><th class="n">Recettes</th><th class="n">Achats et frais</th><th class="n">Cotisations URSSAF</th><th class="n">Résultat</th></tr></thead><tbody>${rows.map(x => `<tr><td>${MONTHS[x.m]}</td><td class="n">${eur(x.r)}</td><td class="n">${eur(x.d)}</td><td class="n">${eur(x.c)}</td><td class="n"><b style="color:${x.res >= 0 ? 'var(--ok)' : 'var(--bad)'}">${eur(x.res)}</b></td></tr>`).join('')}</tbody>
       <tfoot><tr><td>Total ${y}</td><td class="n">${eur(rows.reduce((s, x) => s + x.r, 0))}</td><td class="n">${eur(rows.reduce((s, x) => s + x.d, 0))}</td><td class="n">${eur(rows.reduce((s, x) => s + x.c, 0))}</td><td class="n">${eur(rows.reduce((s, x) => s + x.res, 0))}</td></tr></tfoot></table></div>`;
   } else {
