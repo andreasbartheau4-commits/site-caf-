@@ -566,7 +566,7 @@ const DEFAULT_SETTINGS = {
   regimeTva: 'franchise', tvaPeriode: 'mensuel', urssafPeriode: 'trimestriel',
   tauxVente: 12.3, tauxService: 21.2, vl: false, tauxVlVente: 1, tauxVlService: 1.7, tauxIR: 0, abattVente: 71, abattService: 50, objectifMois: 0,
   plafondVente: 188700, plafondService: 77700, seuilTvaVente: 85000, seuilTvaService: 37500,
-  docLogo: 'complet', delaiPaiement: 30, validiteDevis: 30, prefixDevis: 'D', prefixFacture: 'F',
+  docLogo: 'petit', delaiPaiement: 30, validiteDevis: 30, prefixDevis: 'D', prefixFacture: 'F',
   relanceDevisJours: 7, relance1: 3, relance2: 15, relance3: 30, merciAuto: true,
   prefixAvoir: 'AV', coutEmballage: 0.45, prixFaconKg: 4.5, perteTorrefaction: 18, delaiFacon: 10, dluoJours: 270, soldeBanque: '', soldeDate: '',
   tauxPenalites: "trois fois le taux d'intérêt légal", mentions: 'RCS Nantes 133 098 566', signature: '', envoi: 'gmail', theme: 'auto', templates: {}
@@ -1388,7 +1388,7 @@ function printDoc(kind, d) {
   } else legal.push(`Devis valable jusqu'au ${fdate(d.expire)}. Devis gratuit.`);
   if (s.mentions) legal.push(esc(s.mentions));
   $('#print').innerHTML = `<div class="doc">
-    <div class="top"><div class="who">${(s.docLogo || 'complet') === 'complet' ? `<img class="logo" src="${SIG_LOGO}" alt="${esc(s.nom)}">` : s.docLogo === 'petit' ? `<div class="brandrow"><img class="logo" src="${SIG_MONO}" alt=""><h1>${esc(s.nom)}</h1></div>` : `<h1>${esc(s.nom)}</h1>`}<div>${s.activiteDesc ? esc(s.activiteDesc) + '<br>' : ''}${adr.map(esc).join('<br>')}${s.tel ? '<br>' + esc(s.tel) : ''}${s.email ? '<br>' + esc(s.email) : ''}${s.site ? '<br>' + esc(s.site) : ''}</div>
+    <div class="top"><div class="who">${(s.docLogo || 'petit') === 'complet' ? `<img class="logo" src="${SIG_LOGO}" alt="${esc(s.nom)}">` : s.docLogo === 'petit' ? `<div class="brandrow"><img class="logo" src="${SIG_MONO}" alt=""><h1>${esc(s.nom)}</h1></div>` : `<h1>${esc(s.nom)}</h1>`}<div>${s.activiteDesc ? esc(s.activiteDesc) + '<br>' : ''}${adr.map(esc).join('<br>')}${s.tel ? '<br>' + esc(s.tel) : ''}${s.email ? '<br>' + esc(s.email) : ''}${s.site ? '<br>' + esc(s.site) : ''}</div>
       <div style="margin-top:6px;color:#555">${s.siret ? 'SIRET ' + esc(s.siret) : '<i>SIRET à renseigner dans Réglages</i>'}${s.tvaIntra && d.assujetti ? '<br>TVA ' + esc(s.tvaIntra) : ''}</div></div>
       <div class="meta"><div class="big">${isA ? 'Avoir' : isF ? 'Facture' : 'Devis'}</div><div><b>N° ${esc(d.numero || 'BROUILLON')}</b></div><div>Date : ${fdate(d.date)}</div>${isA ? `<div>Facture d'origine : ${esc((orig || {}).numero || '')}</div>` : isF ? `<div>Échéance : ${fdate(d.echeance)}</div>` : `<div>Valable jusqu'au : ${fdate(d.expire)}</div>`}
       ${st === 'payee' ? '<div class="stamp ok">PAYÉE</div>' : st === 'brouillon' ? '<div class="stamp">BROUILLON</div>' : ''}</div></div>
