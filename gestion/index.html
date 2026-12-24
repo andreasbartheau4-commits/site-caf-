@@ -656,6 +656,10 @@ function totals(doc) {
   return { ht: r2(ht), tva: r2(tva), ttc: r2(ht + tva), byType, tvaType, byRate, brut: r2(ht / (1 - rem || 1)) };
 }
 const paid = f => r2((f.paiements || []).reduce((a, p) => a + (+p.montant || 0), 0));
+const PAY_TYPES = { acompte: 'Acompte', partiel: 'Paiement partiel', solde: 'Solde' };
+const payLabel = p => (PAY_TYPES[p.type] || 'Paiement') + (p.objet ? ' · ' + p.objet : '');
+/* acomptes reçus sur des devis pas encore facturés : comptés dans le CA à leur date d'encaissement */
+const devisAcomptes = () => state.devis.filter(d => !d.factureId && (d.paiements || []).length);
 const avoirsDe = f => (state.avoirs || []).filter(a => a.factureId === f.id);
 const credit = f => r2(avoirsDe(f).filter(a => !a.rembourse).reduce((x, a) => x + totals(a).ttc, 0));
 const reste = f => r2(totals(f).ttc - paid(f) - credit(f));
@@ -692,6 +696,8 @@ function encaissements(from, to) {
       const k = (+p.montant || 0) / t.ttc; vente += t.byType.vente * k; service += t.byType.service * k; tvaService += t.tvaType.service * k; total += +p.montant || 0;
     }
   }
+  for (const d of devisAcomptes()) { const t = totals(d); if (t.ttc <= 0) continue;
+    for (const p of d.paiements) if (inRange(p.date, from, to)) { const k = (+p.montant || 0) / t.ttc; vente += t.byType.vente * k; service += t.byType.service * k; tvaService += t.tvaType.service * k; total += +p.montant || 0; } }
   for (const o of state.commandes || []) {
     if (!venteEnLigne(o) || !inRange(o.recu, from, to)) continue;
     const ht = S().regimeTva === 'reel' ? o.total / 1.055 : o.total; vente += ht; total += +o.total || 0;
@@ -1227,8 +1233,8 @@ VIEW.devis = () => {
   <div class="head"><div><h1>Devis</h1><p>${pending.length} en attente de réponse · ${eur(pending.reduce((a, d) => a + totals(d).ttc, 0))} potentiels</p></div><button class="btn pri" data-act="newDevis">+ Nouveau devis</button></div>
   <div class="card"><div class="sec-title"><div class="tabs">${tabs.map(([k, l]) => `<button class="${ui.dFilter === k ? 'on' : ''}" data-act="dFilter" data-id="${k}">${l}</button>`).join('')}</div><input class="search" id="q" placeholder="Rechercher…" value="${esc(ui.q)}"></div>
   ${rows.length ? `<div class="tbl-wrap"><table><thead><tr><th>N°</th><th>Client</th><th>Date</th><th>Validité</th><th class="n">Montant</th><th>Statut</th><th></th></tr></thead><tbody>
-  ${rows.map(d => { const st = dStatus(d); return `<tr><td><b>${esc(d.numero)}</b></td><td>${esc(client(d.clientId)?.nom || '—')}</td><td>${fdate(d.date)}</td><td>${fdate(d.expire)}</td><td class="n">${eur(totals(d).ttc)}</td><td>${badge(D_LABEL[st])}</td>
-  <td class="act">${st === 'brouillon' ? `<button class="btn sm pri" data-act="envoyerDevis" data-id="${d.id}">Envoyer</button>` : ''}${['envoye', 'expire'].includes(st) ? `<button class="btn sm" data-act="relancerDevis" data-id="${d.id}">Relancer</button> <button class="btn sm" data-act="accepterDevis" data-id="${d.id}">Accepté ✓</button>` : ''}${st === 'accepte' ? `<button class="btn sm pri" data-act="convertir" data-id="${d.id}">Facturer</button>` : ''}
+  ${rows.map(d => { const st = dStatus(d); return `<tr><td><b>${esc(d.numero)}</b></td><td>${esc(client(d.clientId)?.nom || '—')}</td><td>${fdate(d.date)}</td><td>${fdate(d.expire)}</td><td class="n">${eur(totals(d).ttc)}${!d.factureId && paid(d) > 0 ? `<div class="small" style="color:var(--ok);white-space:nowrap">acompte ${eur(paid(d))}</div>` : ''}</td><td>${badge(D_LABEL[st])}</td>
+  <td class="act">${st === 'brouillon' ? `<button class="btn sm pri" data-act="envoyerDevis" data-id="${d.id}">Envoyer</button>` : ''}${['envoye', 'expire'].includes(st) ? `<button class="btn sm" data-act="relancerDevis" data-id="${d.id}">Relancer</button> <button class="btn sm" data-act="accepterDevis" data-id="${d.id}">Accepté ✓</button>` : ''}${st === 'accepte' && !paid(d) ? `<button class="btn sm" data-act="paiement" data-id="devis:${d.id}">Acompte reçu</button> ` : ''}${st === 'accepte' ? `<button class="btn sm pri" data-act="convertir" data-id="${d.id}">Facturer</button>` : ''}
   <button class="btn sm ghost" data-act="pdfDevis" data-id="${d.id}">PDF</button><button class="btn sm ghost" data-act="moreDevis" data-id="${d.id}">⋯</button></td></tr>`; }).join('')}
   </tbody></table></div>` : emptyBox(all.length ? 'Aucun résultat' : 'Aucun devis pour le moment', all.length ? 'Change le filtre ou la recherche.' : 'Crée ton premier devis : il pourra ensuite être envoyé, relancé et transformé en facture en un clic.', all.length ? '' : '<button class="btn pri" data-act="newDevis">+ Nouveau devis</button>')}
   </div>`;
@@ -1353,7 +1359,8 @@ ACT.accepterDevis = id => { const d = getD(id); d.statut = 'accepte'; d.accepteL
 ACT.convertir = id => { const d = getD(id); const f = newDoc('facture', d.clientId);
   Object.assign(f, { lignes: JSON.parse(JSON.stringify(d.lignes)), remise: d.remise, notes: d.notes, devisId: d.id, assujetti: d.assujetti });
   f.notes = (f.notes ? f.notes + '\n' : '') + `Selon devis n° ${d.numero} du ${fdate(d.date)}.`;
-  state.factures.push(f); d.factureId = f.id; d.statut = 'accepte'; save(); toast('Facture brouillon créée depuis le devis'); location.hash = '#factures'; render(); editDoc('facture', f.id); };
+  if ((d.paiements || []).length) { f.paiements = d.paiements; d.paiements = []; }
+  state.factures.push(f); d.factureId = f.id; d.statut = 'accepte'; save(); toast(f.paiements.length ? `Facture créée · acompte de ${eur(paid(f))} déjà déduit` : 'Facture brouillon créée depuis le devis'); location.hash = '#factures'; render(); editDoc('facture', f.id); };
 ACT.pdfDevis = id => printDoc('devis', getD(id));
 ACT.moreDevis = id => { const d = getD(id); const st = dStatus(d);
   menu(`Devis ${d.numero}`, [
@@ -1361,9 +1368,10 @@ ACT.moreDevis = id => { const d = getD(id); const st = dStatus(d);
     ['Dupliquer', () => { const n = JSON.parse(JSON.stringify(d)); Object.assign(n, { id: uid(), numero: nextNumero('devis'), date: today(), expire: addDays(today(), S().validiteDevis), statut: 'brouillon', relances: [], factureId: null, envoyeLe: null }); state.devis.push(n); save(); render(); toast('Devis dupliqué'); }],
     st !== 'facture' && ['Marquer accepté', () => ACT.accepterDevis(id)],
     st !== 'facture' && ['Marquer refusé', () => { d.statut = 'refuse'; save(); render(); }],
+    st !== 'facture' && st !== 'refuse' && [(d.paiements || []).length ? 'Acomptes reçus (' + eur(paid(d)) + ')' : 'Enregistrer un acompte reçu', () => ACT.paiement('devis:' + id)],
     st !== 'facture' && ['Transformer en facture', () => ACT.convertir(id)],
     ['Envoyer par email', () => ACT.envoyerDevis(id)],
-    ['Supprimer', () => confirmBox(`Supprimer le devis ${d.numero} ?`, () => { state.devis = state.devis.filter(x => x.id !== id); save(); render(); }, 'Supprimer'), 'danger'],
+    ['Supprimer', () => confirmBox(`Supprimer le devis ${d.numero} ?${(d.paiements || []).length ? ` ⚠️ Les acomptes enregistrés (${eur(paid(d))}) seront supprimés de ton chiffre d'affaires.` : ''}`, () => { state.devis = state.devis.filter(x => x.id !== id); save(); render(); }, 'Supprimer'), 'danger'],
   ]); };
 
 function finaliser(f) {
@@ -1379,26 +1387,56 @@ ACT.relancerFacture = id => { const f = getF(id); const c = client(f.clientId) |
   compose({ type: 'relance_' + lvl, types: ['relance_1', 'relance_2', 'relance_3'], to: c.email, vars: docVars(f, 'facture'), ref: f.numero, attach: { kind: 'facture', doc: f }, onSent: t => { (f.relances = f.relances || []).push({ date: today(), niveau: +t.slice(-1) || lvl }); } }); };
 ACT.merci = id => { const f = getF(id); const c = client(f.clientId) || {};
   compose({ type: 'paiement_recu', to: c.email, vars: docVars(f, 'facture'), ref: f.numero, attach: { kind: 'facture', doc: f }, onSent: () => { f.merciPending = false; } }); };
-ACT.paiement = id => { const f = getF(id); const rst = reste(f);
-  openModal({ title: `Paiement — facture ${esc(f.numero)}`, body: `
-    <div class="fg"><div class="field"><label>Date d'encaissement</label><input type="date" name="date" value="${today()}"></div>
-    <div class="field"><label>Montant reçu (€)</label><input type="number" step="0.01" name="montant" value="${rst}"></div>
-    <div class="field"><label>Mode</label><select name="mode">${['Virement', 'Carte bancaire', 'Espèces', 'Chèque', 'PayPal / Lydia', 'Autre'].map(m => `<option>${m}</option>`).join('')}</select></div></div>
-    ${(f.paiements || []).length ? `<h3 style="margin:18px 0 6px">Déjà reçu</h3><table><tbody>${f.paiements.map(p => `<tr><td>${fdate(p.date)}</td><td>${esc(p.mode)}</td><td class="n">${eur(p.montant)}</td></tr>`).join('')}</tbody></table>` : ''}
-    <p class="small muted" style="margin:12px 0 0">Reste dû : <b>${eur(rst)}</b>. Le paiement est compté dans ton CA URSSAF à sa date d'encaissement.</p>`,
-    foot: `<button class="btn" data-close2>Annuler</button><button class="btn pri" data-ok>Enregistrer le paiement</button>`,
-    mount(b) { $('[data-close2]', b).onclick = closeModal; $('[data-ok]', b).onclick = () => { const v = formData(b); if (!(v.montant > 0)) return toast('Montant invalide');
-      (f.paiements = f.paiements || []).push({ id: uid(), date: v.date || today(), montant: r2(v.montant), mode: v.mode });
-      const full = reste(f) <= 0.004; if (full) f.merciPending = true; save(); closeModal(); render();
-      toast(full ? 'Facture soldée ✔' : 'Paiement partiel enregistré');
-      if (full && S().merciAuto) ACT.merci(id); }; } }); };
+ACT.paiement = (arg, payId) => {
+  const isD = String(arg).startsWith('devis:'); const id = isD ? arg.slice(6) : arg; const doc = isD ? getD(id) : getF(id); if (!doc) return;
+  doc.paiements = doc.paiements || []; const edit = payId ? doc.paiements.find(p => p.id === payId) : null;
+  const ttc = totals(doc).ttc; const resteDoc = () => r2(isD ? ttc - paid(doc) : reste(doc));
+  const rst = r2(resteDoc() + (edit ? +edit.montant : 0));
+  const type0 = edit ? (edit.type || 'partiel') : isD ? 'acompte' : doc.paiements.length ? 'solde' : 'solde';
+  const nom = esc(client(doc.clientId)?.nom || '');
+  const list = doc.paiements.length ? `<h3 style="margin:18px 0 6px">Déjà reçu</h3><div class="tbl-wrap"><table><tbody>${doc.paiements.map(p => `<tr><td style="white-space:nowrap">${fdate(p.date)}</td><td>${p.type ? `<b>${PAY_TYPES[p.type]}</b>` : 'Paiement'}${p.objet ? `<div class="small muted">${esc(p.objet)}</div>` : ''}<div class="small muted">${esc(p.mode || '')}</div></td><td class="n">${eur(p.montant)}</td><td class="act" style="white-space:nowrap"><button class="btn sm ghost" data-ed="${p.id}">Modifier</button><button class="btn sm ghost danger" data-del="${p.id}" aria-label="Supprimer ce paiement">✕</button></td></tr>`).join('')}</tbody></table></div>` : '';
+  openModal({ title: `${edit ? 'Modifier le paiement' : isD ? 'Acompte reçu' : 'Paiement reçu'} — ${isD ? 'devis' : 'facture'} ${esc(doc.numero || '')}`, body: `
+    <p class="small muted" style="margin:0 0 12px">${nom} · total ${eur(ttc)} · reste ${eur(rst)}</p>
+    <div class="field"><label>C'est…</label><div class="tabs" id="pType" role="radiogroup">${Object.entries(PAY_TYPES).map(([k, l]) => `<button type="button" role="radio" data-t="${k}" class="${k === type0 ? 'on' : ''}" aria-checked="${k === type0}">${l}</button>`).join('')}</div></div>
+    <div class="fg" style="margin-top:12px">
+      <div class="field"><label for="pMt">Montant reçu (€)</label><input id="pMt" type="number" step="0.01" min="0" inputmode="decimal" name="montant" value="${edit ? edit.montant : isD ? '' : rst}" placeholder="0,00"></div>
+      <div class="field"><label for="pDate">Date d'encaissement</label><input id="pDate" type="date" name="date" value="${edit ? edit.date : today()}"></div>
+      <div class="field"><label for="pMode">Mode</label><select id="pMode" name="mode">${['Virement', 'Carte bancaire', 'Espèces', 'Chèque', 'PayPal / Lydia', 'Autre'].map(m => `<option ${edit && edit.mode === m ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
+    </div>
+    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap" id="pQuick"><span class="small muted">Raccourcis :</span>${[30, 40, 50].map(x => `<button type="button" class="btn sm" data-pc="${x}">${x} %</button>`).join('')}<button type="button" class="btn sm" data-pc="reste">Tout le reste (${eur(rst)})</button></div>
+    <div class="field" style="margin-top:12px"><label for="pObj">À quoi ça correspond</label><input id="pObj" name="objet" value="${esc(edit ? edit.objet || '' : '')}" placeholder="Ex : acompte 30 % à la commande, 1re livraison, 10 kg sur 20…" list="pObjL"><datalist id="pObjL">${['Acompte à la commande', 'Acompte 30 % à la commande', 'Acompte 50 % à la signature', '1re livraison', '2e livraison', 'Solde à la livraison'].map(o => `<option value="${o}">`).join('')}</datalist></div>
+    <p class="small" id="pApres" style="margin:12px 0 0"></p>
+    ${list}
+    <p class="small muted" style="margin:12px 0 0">${isD ? 'L\'acompte compte dans ton chiffre d\'affaires URSSAF à sa date d\'encaissement. Quand tu transformeras le devis en facture, il sera automatiquement déduit du montant à payer.' : 'Le paiement compte dans ton chiffre d\'affaires URSSAF à sa date d\'encaissement.'}</p>`,
+    foot: `<button class="btn" data-close2>Annuler</button><button class="btn pri" data-ok>${edit ? 'Enregistrer' : 'Enregistrer le paiement'}</button>`,
+    mount(b) {
+      let type = type0; let autoObj = !(edit && edit.objet);
+      const mt = $('#pMt', b), obj = $('#pObj', b);
+      const after = () => { const v = +mt.value || 0; const left = r2(rst - v); $('#pApres', b).innerHTML = v > 0 ? (left > 0.004 ? `Après ce paiement, il restera <b>${eur(left)}</b> à payer.` : left < -0.004 ? `<span style="color:var(--bad)">C'est ${eur(-left)} de plus que le reste dû.</span>` : `<span style="color:var(--ok)">${isD ? 'Le devis sera entièrement payé.' : 'La facture sera soldée.'}</span>`) : ''; };
+      const setType = t => { type = t; $$('#pType [data-t]', b).forEach(x => { x.classList.toggle('on', x.dataset.t === t); x.setAttribute('aria-checked', x.dataset.t === t); }); if (t === 'solde' && !(+mt.value)) mt.value = rst; after(); };
+      $$('#pType [data-t]', b).forEach(x => x.onclick = () => setType(x.dataset.t));
+      $$('#pQuick [data-pc]', b).forEach(x => x.onclick = () => { const pc = x.dataset.pc;
+        if (pc === 'reste') { mt.value = rst; setType(doc.paiements.length || isD ? 'solde' : 'solde'); if (autoObj) obj.value = doc.paiements.length ? 'Solde' : ''; }
+        else { mt.value = r2(ttc * pc / 100); setType('acompte'); if (autoObj) obj.value = `Acompte ${pc} % à la commande`; } after(); });
+      obj.oninput = () => { autoObj = !obj.value; }; mt.oninput = after; after();
+      $$('[data-ed]', b).forEach(x => x.onclick = () => { closeModal(); ACT.paiement(arg, x.dataset.ed); });
+      $$('[data-del]', b).forEach(x => x.onclick = () => { const p = doc.paiements.find(q => q.id === x.dataset.del); confirmBox(`Supprimer le paiement de ${eur(p.montant)} du ${fdate(p.date)} ?`, () => { doc.paiements = doc.paiements.filter(q => q !== p); if (!isD && reste(doc) > 0.004) doc.merciPending = false; save(); closeModal(); render(); toast('Paiement supprimé'); ACT.paiement(arg); }, 'Supprimer'); });
+      $('[data-close2]', b).onclick = closeModal;
+      $('[data-ok]', b).onclick = () => { const v = formData(b); if (!(v.montant > 0)) return toast('Indique le montant reçu');
+        const rec = { id: edit ? edit.id : uid(), date: v.date || today(), montant: r2(v.montant), mode: v.mode, type, objet: (v.objet || '').trim() };
+        if (edit) Object.assign(edit, rec); else doc.paiements.push(rec);
+        const full = !isD && reste(doc) <= 0.004; if (full && !edit) doc.merciPending = true; save(); closeModal(); render();
+        toast(edit ? 'Paiement modifié' : isD ? `Acompte de ${eur(rec.montant)} enregistré` : full ? 'Facture soldée ✔' : `${PAY_TYPES[type]} enregistré · reste ${eur(reste(doc))}`);
+        if (full && !edit && S().merciAuto) ACT.merci(id); };
+    } }); };
 ACT.pdfFacture = id => printDoc('facture', getF(id));
 ACT.moreFacture = id => { const f = getF(id); const st = fStatus(f);
   menu(`Facture ${f.numero || '(brouillon)'}`, [
     ['Modifier', () => editDoc('facture', id)],
     st === 'brouillon' && ['Valider sans envoyer d\'email', () => { finaliser(f); save(); render(); toast(`Facture validée : ${f.numero}`); }],
     st !== 'brouillon' && ['Renvoyer par email', () => ACT.envoyerFacture(id)],
-    !['brouillon', 'payee'].includes(st) && ['Enregistrer un paiement', () => ACT.paiement(id)],
+    !['brouillon', 'payee'].includes(st) && ['Enregistrer un paiement ou un acompte', () => ACT.paiement(id)],
+    (f.paiements || []).length && ['Voir / modifier les paiements', () => ACT.paiement(id)],
     !['brouillon', 'payee'].includes(st) && ['Envoyer une relance', () => ACT.relancerFacture(id)],
     (f.paiements || []).length && ['Annuler le dernier paiement', () => { f.paiements.pop(); f.merciPending = false; save(); render(); toast('Paiement retiré'); }],
     st !== 'brouillon' && ['Créer un avoir (annuler ou rembourser)', () => ACT.newAvoir(id)],
@@ -1436,7 +1474,9 @@ function printDoc(kind, d, opts) {
       ${d.assujetti ? Object.entries(t.byRate).filter(([r]) => +r).map(([r, v]) => `<div><span>TVA ${String(r).replace('.', ',')} %</span><span>${eur(v)}</span></div>`).join('') : ''}
       <div class="big"><span>${isA ? 'Montant de l\'avoir' : d.assujetti ? 'Total TTC' : 'Net à payer'}</span><span>${eur(t.ttc)}</span></div>
       ${isF && credit(d) > 0 ? `<div><span>Avoir${avoirsDe(d).filter(a => !a.rembourse).length > 1 ? 's' : ''} ${avoirsDe(d).filter(a => !a.rembourse).map(a => esc(a.numero)).join(', ')}</span><span>−${eur(credit(d))}</span></div>` : ''}
-      ${isF && (paid(d) > 0 || credit(d) > 0) ? `${paid(d) > 0 ? `<div><span>Déjà réglé</span><span>−${eur(paid(d))}</span></div>` : ''}<div style="font-weight:700"><span>Reste dû</span><span>${eur(Math.max(0, reste(d)))}</span></div>` : ''}</div>
+      ${!isA && (d.paiements || []).length ? d.paiements.map(p => `<div><span>${p.type ? esc(payLabel(p)) : 'Réglé'} le ${fdate(p.date)}</span><span>−${eur(p.montant)}</span></div>`).join('') : ''}
+      ${isF && (paid(d) > 0 || credit(d) > 0) ? `<div style="font-weight:700"><span>Reste dû</span><span>${eur(Math.max(0, reste(d)))}</span></div>` : ''}
+      ${!isF && !isA && paid(d) > 0 ? `<div style="font-weight:700"><span>Reste à payer</span><span>${eur(Math.max(0, totals(d).ttc - paid(d)))}</span></div>` : ''}</div>
     ${d.notes ? `<p style="margin-top:22px;white-space:pre-wrap">${esc(d.notes)}</p>` : ''}
     ${isF && s.iban && reste(d) > 0 ? `<p style="margin-top:18px"><b>Règlement par virement</b><br>IBAN : ${esc(s.iban)}${s.bic ? ' · BIC : ' + esc(s.bic) : ''}<br>Référence à indiquer : ${esc(d.numero || '')}</p>` : ''}
     ${!isF ? `<div class="sign"><div>Bon pour accord — date et signature :</div></div>` : ''}
@@ -2381,7 +2421,8 @@ function periodFromKey(key) {
 /* mouvements d'argent réels (encaissements et décaissements) */
 function cashFlows(from, to) {
   const out = []; const nom = id => (client(id) || {}).nom || '';
-  for (const f of state.factures) for (const p of f.paiements || []) if (inRange(p.date, from, to)) out.push({ date: p.date, label: `Paiement ${f.numero || ''} · ${nom(f.clientId)}`, montant: +p.montant || 0, cat: 'Ventes' });
+  for (const f of state.factures) for (const p of f.paiements || []) if (inRange(p.date, from, to)) out.push({ date: p.date, label: `${p.type ? payLabel(p) : 'Paiement'} ${f.numero || ''} · ${nom(f.clientId)}`, montant: +p.montant || 0, cat: 'Ventes' });
+  for (const d of devisAcomptes()) for (const p of d.paiements) if (inRange(p.date, from, to)) out.push({ date: p.date, label: `${payLabel(p)} · devis ${d.numero} · ${nom(d.clientId)}`, montant: +p.montant || 0, cat: 'Ventes' });
   for (const o of state.commandes || []) if (venteEnLigne(o) && inRange(o.recu, from, to)) out.push({ date: o.recu, label: `Commande en ligne ${o.ref || ''} · ${o.client.nom || ''}`, montant: +o.total, cat: 'Ventes' });
   for (const a of state.avoirs || []) if (a.rembourse && inRange(a.rembourseLe || a.date, from, to)) out.push({ date: a.rembourseLe || a.date, label: `Remboursement ${a.numero} · ${nom(a.clientId)}`, montant: -totals(a).ttc, cat: 'Avoirs' });
   for (const a of state.achats) if (a.paye && inRange(a.date, from, to)) out.push({ date: a.date, label: `${a.fournisseur} · ${a.desc}`, montant: -((+a.ht || 0) + achatTva(a)), cat: 'Achats' });
@@ -2516,7 +2557,9 @@ ACT.exportVentes = () => csvDownload(`maison-bartheau-ventes-${ui.year}.csv`, [[
 function livreRecettes(y) {
   const ys = String(y), out = []; const nom = id => (client(id) || {}).nom || '';
   for (const f of state.factures) { const t = totals(f); const nat = t.byType.vente && t.byType.service ? 'Vente et prestation' : t.byType.service ? 'Prestation de services' : 'Vente de marchandises';
-    for (const p of f.paiements || []) if ((p.date || '').startsWith(ys)) out.push({ date: p.date, piece: f.numero || '', client: nom(f.clientId), nature: nat, montant: +p.montant || 0, mode: p.mode || '' }); }
+    for (const p of f.paiements || []) if ((p.date || '').startsWith(ys)) out.push({ date: p.date, piece: f.numero || '', client: nom(f.clientId), nature: nat + (p.type ? ' · ' + payLabel(p) : ''), montant: +p.montant || 0, mode: p.mode || '' }); }
+  for (const d of devisAcomptes()) { const t = totals(d); const nat = t.byType.vente && t.byType.service ? 'Vente et prestation' : t.byType.service ? 'Prestation de services' : 'Vente de marchandises';
+    for (const p of d.paiements) if ((p.date || '').startsWith(ys)) out.push({ date: p.date, piece: 'Devis ' + (d.numero || ''), client: nom(d.clientId), nature: nat + ' · ' + payLabel(p), montant: +p.montant || 0, mode: p.mode || '' }); }
   for (const o of state.commandes || []) if (venteEnLigne(o) && (o.recu || '').startsWith(ys)) out.push({ date: o.recu, piece: o.ref || '', client: o.client.nom || o.client.email || '', nature: 'Vente de marchandises', montant: +o.total, mode: 'Carte bancaire (paiement en ligne)' });
   for (const a of state.avoirs || []) if (a.rembourse && (a.rembourseLe || a.date || '').startsWith(ys)) out.push({ date: a.rembourseLe || a.date, piece: a.numero, client: nom(a.clientId), nature: 'Remboursement (avoir)', montant: -totals(a).ttc, mode: a.mode || '' });
   return out.sort((a, b) => a.date.localeCompare(b.date));
@@ -2669,7 +2712,8 @@ ACT.importJson = () => { const i = document.createElement('input'); i.type = 'fi
 ACT.exportCsv = () => {
   const rows = [['Type', 'Date', 'Numéro / Tiers', 'Description', 'Catégorie', 'HT', 'TVA', 'TTC', 'Encaissé / Réglé']];
   state.factures.filter(f => f.statut !== 'brouillon').forEach(f => { const t = totals(f); rows.push(['Facture', f.date, f.numero, client(f.clientId)?.nom || '', 'Ventes', t.ht, t.tva, t.ttc, paid(f)]); });
-  state.factures.forEach(f => (f.paiements || []).forEach(p => rows.push(['Encaissement', p.date, f.numero, p.mode, 'Recette', '', '', p.montant, p.montant])));
+  state.factures.forEach(f => (f.paiements || []).forEach(p => rows.push(['Encaissement', p.date, f.numero, [p.mode, p.type ? payLabel(p) : ''].filter(Boolean).join(' · '), 'Recette', '', '', p.montant, p.montant])));
+  devisAcomptes().forEach(d => d.paiements.forEach(p => rows.push(['Encaissement', p.date, 'Devis ' + d.numero, [p.mode, payLabel(p)].join(' · '), 'Recette', '', '', p.montant, p.montant])));
   state.achats.forEach(a => rows.push(['Achat', a.date, a.fournisseur, a.desc, a.categorie, a.ht, achatTva(a), r2(+a.ht + achatTva(a)), a.paye ? 'oui' : 'non']));
   state.frais.forEach(f => rows.push(['Frais', f.date, '', f.desc, f.categorie, r2(f.ttc - f.tva), f.tva, f.ttc, 'oui']));
   const csv = '﻿' + rows.map(r => r.map(v => typeof v === 'number' ? String(v).replace('.', ',') : `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
