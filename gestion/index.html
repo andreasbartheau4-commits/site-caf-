@@ -457,7 +457,7 @@ Bien cordialement,
   facture_envoi: { nom: 'Facture — envoi', subject: 'Facture {numero} – {entreprise}', body:
 `Bonjour {client_contact},
 
-Vous trouverez ci-joint la facture n° {numero} du {date}, d'un montant de {montant_ttc}, payable au plus tard le {echeance}.
+Vous trouverez ci-joint la facture n° {numero} du {date}, d'un montant de {montant_ttc}, payable au plus tard le {echeance}.{phrase_acompte}
 
 {infos_paiement}
 
@@ -530,6 +530,24 @@ Merci pour votre confiance et votre ponctualité, au plaisir de vous retrouver t
 
 Bien cordialement,
 {signature}` },
+  acompte_recu: { nom: 'Acompte reçu — reste à payer', subject: '{type_paiement_maj} bien reçu – {doc_type} {numero}', body:
+`Bonjour {client_contact},
+
+Nous vous confirmons la bonne réception de votre {type_paiement} de {montant_paye}, réglé le {date_paiement}{objet_paiement}, concernant {le_doc} n° {numero} d'un montant total de {montant_ttc}.
+
+Récapitulatif de vos règlements :
+{recap_paiements}
+
+Reste à payer : {reste}{phrase_echeance}.
+
+Vous trouverez ci-joint {le_doc_joint}, qui fait apparaître ce règlement.
+
+{infos_paiement}
+
+Merci pour votre confiance.
+
+Bien cordialement,
+{signature}` },
   commande_fournisseur: { nom: 'Commande fournisseur', subject: 'Bon de commande – {entreprise}', body:
 `Bonjour,
 
@@ -558,7 +576,7 @@ Au plaisir d'échanger avec vous très prochainement.
 Bien cordialement,
 {signature}` },
 };
-const PLACEHOLDERS = ['client', 'client_contact', 'numero', 'date', 'echeance', 'validite', 'montant_ht', 'montant_ttc', 'reste', 'montant_paye', 'jours_retard', 'derniere_relance', 'lignes', 'produits', 'infos_paiement', 'entreprise', 'signature', 'signature_courte', 'adresse_complete', 'taux_penalites', 'articles', 'frais_envoi', 'suivi', 'objet', 'facture', 'motif'];
+const PLACEHOLDERS = ['client', 'client_contact', 'numero', 'date', 'echeance', 'validite', 'montant_ht', 'montant_ttc', 'reste', 'montant_paye', 'jours_retard', 'derniere_relance', 'type_paiement', 'date_paiement', 'objet_paiement', 'recap_paiements', 'phrase_echeance', 'phrase_acompte', 'lignes', 'produits', 'infos_paiement', 'entreprise', 'signature', 'signature_courte', 'adresse_complete', 'taux_penalites', 'articles', 'frais_envoi', 'suivi', 'objet', 'facture', 'motif'];
 
 /* ============ état ============ */
 const KEY = 'maison-bartheau-gestion-v1';
@@ -657,7 +675,7 @@ function totals(doc) {
 }
 const paid = f => r2((f.paiements || []).reduce((a, p) => a + (+p.montant || 0), 0));
 const PAY_TYPES = { acompte: 'Acompte', partiel: 'Paiement partiel', solde: 'Solde' };
-const payLabel = p => (PAY_TYPES[p.type] || 'Paiement') + (p.objet ? ' · ' + p.objet : '');
+const payLabel = p => { const t = PAY_TYPES[p.type] || 'Paiement'; const o = (p.objet || '').trim(); return !o ? t : o.toLowerCase().startsWith(t.toLowerCase()) ? o : t + ' · ' + o; };
 /* acomptes reçus sur des devis pas encore facturés : comptés dans le CA à leur date d'encaissement */
 const devisAcomptes = () => state.devis.filter(d => !d.factureId && (d.paiements || []).length);
 const avoirsDe = f => (state.avoirs || []).filter(a => a.factureId === f.id);
@@ -812,12 +830,18 @@ function docVars(doc, kind) {
   const v = {
     ...baseVars(), client: c.nom || '', client_contact: c.contact || c.nom || 'Madame, Monsieur', numero: doc.numero || '', date: fdate(doc.date),
     montant_ht: eur(t.ht), montant_ttc: eur(t.ttc) + (doc.assujetti ? ' TTC' : ''), lignes,
-    validite: fdate(doc.expire), echeance: fdate(doc.echeance), reste: eur(kind === 'facture' ? reste(doc) : t.ttc),
+    validite: fdate(doc.expire), echeance: fdate(doc.echeance), reste: eur(kind === 'facture' ? reste(doc) : Math.max(0, t.ttc - paid(doc))),
     jours_retard: kind === 'facture' ? joursRetard(doc) : 0, derniere_relance: rel ? fdate(rel.date) : '—',
     montant_paye: eur(((doc.paiements || []).slice(-1)[0] || {}).montant),
     mention_indemnite_courte: pro ? ", ainsi que d'une indemnité forfaitaire pour frais de recouvrement de 40 €" : '',
     mention_indemnite_longue: pro ? ", ainsi que de l'indemnité forfaitaire pour frais de recouvrement de 40 € prévue à l'article L441-10 du Code de commerce" : '',
   };
+  const lp = (doc.paiements || []).slice(-1)[0] || {}; const tp = { acompte: 'acompte', partiel: 'paiement partiel', solde: 'règlement' }[lp.type] || 'règlement';
+  Object.assign(v, { type_paiement: tp, type_paiement_maj: tp[0].toUpperCase() + tp.slice(1), date_paiement: fdate(lp.date), objet_paiement: lp.objet ? ` (${lp.objet})` : '',
+    doc_type: kind === 'devis' ? 'devis' : 'facture', le_doc: kind === 'devis' ? 'le devis' : 'la facture', le_doc_joint: kind === 'devis' ? 'le devis mis à jour' : 'la facture mise à jour',
+    recap_paiements: (doc.paiements || []).map(p => `• ${fdate(p.date)} — ${p.type ? payLabel(p) : 'Règlement'} : ${eur(p.montant)}`).join('\n') || '—',
+    phrase_acompte: kind === 'facture' && paid(doc) > 0 && reste(doc) > 0.004 ? `\n\nVous avez déjà réglé ${eur(paid(doc))} (${(doc.paiements || []).map(p => { const l = p.type ? payLabel(p) : 'règlement'; return l[0].toLowerCase() + l.slice(1); }).join(', ')}) : il vous reste ${eur(reste(doc))} à payer.` : '',
+    phrase_echeance: kind === 'facture' && doc.echeance ? `, à régler avant le ${fdate(doc.echeance)}` : '' });
   if (kind === 'facture') v.phrase_solde = reste(doc) <= 0.004 ? 'Votre facture est désormais intégralement réglée.' : `Il reste un solde de ${eur(reste(doc))} à régler avant le ${fdate(doc.echeance)}.`;
   return v;
 }
@@ -1369,6 +1393,7 @@ ACT.moreDevis = id => { const d = getD(id); const st = dStatus(d);
     st !== 'facture' && ['Marquer accepté', () => ACT.accepterDevis(id)],
     st !== 'facture' && ['Marquer refusé', () => { d.statut = 'refuse'; save(); render(); }],
     st !== 'facture' && st !== 'refuse' && [(d.paiements || []).length ? 'Acomptes reçus (' + eur(paid(d)) + ')' : 'Enregistrer un acompte reçu', () => ACT.paiement('devis:' + id)],
+    st !== 'facture' && (d.paiements || []).length && ['Envoyer le devis à jour (acompte réglé, reste à payer)', () => ACT.recuAcompte('devis:' + id)],
     st !== 'facture' && ['Transformer en facture', () => ACT.convertir(id)],
     ['Envoyer par email', () => ACT.envoyerDevis(id)],
     ['Supprimer', () => confirmBox(`Supprimer le devis ${d.numero} ?${(d.paiements || []).length ? ` ⚠️ Les acomptes enregistrés (${eur(paid(d))}) seront supprimés de ton chiffre d'affaires.` : ''}`, () => { state.devis = state.devis.filter(x => x.id !== id); save(); render(); }, 'Supprimer'), 'danger'],
@@ -1387,6 +1412,8 @@ ACT.relancerFacture = id => { const f = getF(id); const c = client(f.clientId) |
   compose({ type: 'relance_' + lvl, types: ['relance_1', 'relance_2', 'relance_3'], to: c.email, vars: docVars(f, 'facture'), ref: f.numero, attach: { kind: 'facture', doc: f }, onSent: t => { (f.relances = f.relances || []).push({ date: today(), niveau: +t.slice(-1) || lvl }); } }); };
 ACT.merci = id => { const f = getF(id); const c = client(f.clientId) || {};
   compose({ type: 'paiement_recu', to: c.email, vars: docVars(f, 'facture'), ref: f.numero, attach: { kind: 'facture', doc: f }, onSent: () => { f.merciPending = false; } }); };
+ACT.recuAcompte = arg => { const isD = String(arg).startsWith('devis:'); const id = isD ? arg.slice(6) : arg; const doc = isD ? getD(id) : getF(id); if (!doc) return; const c = client(doc.clientId) || {}; const kind = isD ? 'devis' : 'facture';
+  compose({ type: 'acompte_recu', types: ['acompte_recu', 'paiement_recu'], to: c.email, vars: docVars(doc, kind), ref: doc.numero, attach: { kind, doc } }); };
 ACT.paiement = (arg, payId) => {
   const isD = String(arg).startsWith('devis:'); const id = isD ? arg.slice(6) : arg; const doc = isD ? getD(id) : getF(id); if (!doc) return;
   doc.paiements = doc.paiements || []; const edit = payId ? doc.paiements.find(p => p.id === payId) : null;
@@ -1406,6 +1433,7 @@ ACT.paiement = (arg, payId) => {
     <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap" id="pQuick"><span class="small muted">Raccourcis :</span>${[30, 40, 50].map(x => `<button type="button" class="btn sm" data-pc="${x}">${x} %</button>`).join('')}<button type="button" class="btn sm" data-pc="reste">Tout le reste (${eur(rst)})</button></div>
     <div class="field" style="margin-top:12px"><label for="pObj">À quoi ça correspond</label><input id="pObj" name="objet" value="${esc(edit ? edit.objet || '' : '')}" placeholder="Ex : acompte 30 % à la commande, 1re livraison, 10 kg sur 20…" list="pObjL"><datalist id="pObjL">${['Acompte à la commande', 'Acompte 30 % à la commande', 'Acompte 50 % à la signature', '1re livraison', '2e livraison', 'Solde à la livraison'].map(o => `<option value="${o}">`).join('')}</datalist></div>
     <p class="small" id="pApres" style="margin:12px 0 0"></p>
+    ${edit ? '' : `<label class="check" style="margin-top:12px"><input type="checkbox" id="pSend" checked> Envoyer ensuite ${isD ? 'le devis' : 'la facture'} à jour au client (« vous avez réglé…, il vous reste… »)</label>`}
     ${list}
     <p class="small muted" style="margin:12px 0 0">${isD ? 'L\'acompte compte dans ton chiffre d\'affaires URSSAF à sa date d\'encaissement. Quand tu transformeras le devis en facture, il sera automatiquement déduit du montant à payer.' : 'Le paiement compte dans ton chiffre d\'affaires URSSAF à sa date d\'encaissement.'}</p>`,
     foot: `<button class="btn" data-close2>Annuler</button><button class="btn pri" data-ok>${edit ? 'Enregistrer' : 'Enregistrer le paiement'}</button>`,
@@ -1425,9 +1453,10 @@ ACT.paiement = (arg, payId) => {
       $('[data-ok]', b).onclick = () => { const v = formData(b); if (!(v.montant > 0)) return toast('Indique le montant reçu');
         const rec = { id: edit ? edit.id : uid(), date: v.date || today(), montant: r2(v.montant), mode: v.mode, type, objet: (v.objet || '').trim() };
         if (edit) Object.assign(edit, rec); else doc.paiements.push(rec);
+        const send = !edit && !!$('#pSend', b)?.checked;
         const full = !isD && reste(doc) <= 0.004; if (full && !edit) doc.merciPending = true; save(); closeModal(); render();
         toast(edit ? 'Paiement modifié' : isD ? `Acompte de ${eur(rec.montant)} enregistré` : full ? 'Facture soldée ✔' : `${PAY_TYPES[type]} enregistré · reste ${eur(reste(doc))}`);
-        if (full && !edit && S().merciAuto) ACT.merci(id); };
+        if (send && !full) ACT.recuAcompte(arg); else if (full && !edit && (send || S().merciAuto)) ACT.merci(id); };
     } }); };
 ACT.pdfFacture = id => printDoc('facture', getF(id));
 ACT.moreFacture = id => { const f = getF(id); const st = fStatus(f);
@@ -1437,6 +1466,7 @@ ACT.moreFacture = id => { const f = getF(id); const st = fStatus(f);
     st !== 'brouillon' && ['Renvoyer par email', () => ACT.envoyerFacture(id)],
     !['brouillon', 'payee'].includes(st) && ['Enregistrer un paiement ou un acompte', () => ACT.paiement(id)],
     (f.paiements || []).length && ['Voir / modifier les paiements', () => ACT.paiement(id)],
+    (f.paiements || []).length && st !== 'brouillon' && st !== 'payee' && ['Envoyer la facture à jour (déjà réglé, reste à payer)', () => ACT.recuAcompte(id)],
     !['brouillon', 'payee'].includes(st) && ['Envoyer une relance', () => ACT.relancerFacture(id)],
     (f.paiements || []).length && ['Annuler le dernier paiement', () => { f.paiements.pop(); f.merciPending = false; save(); render(); toast('Paiement retiré'); }],
     st !== 'brouillon' && ['Créer un avoir (annuler ou rembourser)', () => ACT.newAvoir(id)],
