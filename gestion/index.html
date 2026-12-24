@@ -247,6 +247,7 @@ input[type=checkbox]{width:auto;accent-color:var(--accent);box-shadow:none}
   .cal .day{min-height:64px;padding:4px}.cal .ev{font-size:10px;padding:0 4px}
   .timeline .ti{grid-template-columns:70px 1fr;}.timeline .ti>:last-child{grid-column:2}
 }
+@media (min-width:601px) and (max-width:1180px){.g4:has(>:nth-child(4):last-child),.g4:has(>:nth-child(8):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}.g4:has(>:nth-child(6):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:600px){.g4{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.kpi .v{font-size:19px}.card{padding:14px}.tbl-wrap{margin:0 -14px;padding:0 14px}.kpi .l{font-size:12px}.head .row .btn{padding:6px 10px}}
 @media (prefers-reduced-motion:reduce){.side,#toast{transition:none}}
 .crumb svg.i{width:14px;height:14px}
