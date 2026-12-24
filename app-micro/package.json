@@ -1,0 +1,30 @@
+{
+  "name": "comptoir",
+  "version": "1.0.0",
+  "description": "Gestion pour micro-entrepreneurs (iOS, Android, web)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "cap:sync": "vite build && npx cap sync",
+    "ios": "vite build && npx cap sync ios && npx cap open ios",
+    "android": "vite build && npx cap sync android && npx cap open android"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/app": "^6.0.2",
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/filesystem": "^6.0.2",
+    "@capacitor/ios": "^6.2.0",
+    "@capacitor/preferences": "^6.0.3",
+    "@capacitor/share": "^6.0.3",
+    "@revenuecat/purchases-capacitor": "^9.0.0",
+    "html2canvas": "^1.4.1",
+    "jspdf": "^2.5.2",
+    "vite": "^5.4.11"
+  },
+  "private": true,
+  "type": "module"
+}

@@ -1,0 +1,7 @@
+{
+  "appId": "fr.comptoir.app",
+  "appName": "Comptoir",
+  "webDir": "dist",
+  "ios": { "contentInset": "never" },
+  "android": { "allowMixedContent": false }
+}

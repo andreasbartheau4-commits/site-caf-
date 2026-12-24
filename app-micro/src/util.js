@@ -1,0 +1,20 @@
+// Petits utilitaires partagés : dates, montants, échappement HTML
+export const $ = (s, el = document) => el.querySelector(s);
+export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+export const r2 = n => Math.round((+n || 0) * 100) / 100;
+export const eur = n => (+n || 0).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+export const num = n => (+n || 0).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const pad = n => String(n).padStart(2, '0');
+export const isoOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+export const ymd = (y, m, d) => isoOf(new Date(y, m, d));
+export const today = () => isoOf(new Date());
+export const addDays = (iso, n) => { const d = new Date(iso + 'T12:00'); d.setDate(d.getDate() + (+n || 0)); return isoOf(d); };
+export const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5);
+export const fdate = iso => iso ? new Date(iso + 'T12:00').toLocaleDateString('fr-FR') : '—';
+export const fdateLong = iso => iso ? new Date(iso + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+export const MONTHS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+export const MS = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc'];
+export const inRange = (d, a, b) => !!d && d >= a && d <= b;
+export const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
