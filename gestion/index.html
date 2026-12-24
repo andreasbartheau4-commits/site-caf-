@@ -594,7 +594,8 @@ const DEFAULT_SETTINGS = {
 function blank() { return { settings: { ...DEFAULT_SETTINGS }, clients: [], devis: [], factures: [], produits: [], mouvements: [], achats: [], frais: [], emails: [], declarations: {}, commandes: [], commandesIgnorees: [], recus: [], mailsIgnores: [], mailsIgnoresDate: {}, msgVus: [], threadN: {}, corbeille: [], avoirs: [], fournisseurs: [], lots: [], abonnements: [] }; }
 let state = migrate(load());
 /* mises à jour des réglages enregistrés : adresse pro de l'entreprise */
-function migrate(st) { const s = st.settings; if (!s.email || s.email === 'andreasbartheau@gmail.com' || s.email === 'maisonbartheau-cafe@gmail.com') s.email = 'maisonbartheau.cafe@gmail.com'; if (s.gmailCompte === 'maisonbartheau-cafe@gmail.com') s.gmailCompte = 'maisonbartheau.cafe@gmail.com'; if (!s.gmailCompte) s.gmailCompte = s.email;
+function migrate(st) { const s = st.settings;
+  for (const d of [...(st.factures || []), ...(st.devis || [])]) for (const p of d.paiements || []) if (p.type && p.type !== 'acompte' && /^acompte/i.test(p.objet || '')) p.objet = ''; if (!s.email || s.email === 'andreasbartheau@gmail.com' || s.email === 'maisonbartheau-cafe@gmail.com') s.email = 'maisonbartheau.cafe@gmail.com'; if (s.gmailCompte === 'maisonbartheau-cafe@gmail.com') s.gmailCompte = 'maisonbartheau.cafe@gmail.com'; if (!s.gmailCompte) s.gmailCompte = s.email;
   const ID = { siret: '133 098 566 00010', adresse: '11 la Guilbaudière', cp: '44650', ville: 'Legé', tel: '06 13 91 54 97', site: 'www.maisonbartheau.com', mentions: 'RCS Nantes 133 098 566' };
   for (const k in ID) if (!s[k] || (k === 'siret' && /^0{3} /.test(s[k])) || (k === 'adresse' && /Torréfacteurs|rue Sainte/.test(s[k])) || (k === 'cp' && s[k] === '13001') || (k === 'ville' && s[k] === 'Marseille') || (k === 'tel' && s[k] === '04 91 00 00 00')) s[k] = ID[k];
   return st; }
@@ -675,7 +676,7 @@ function totals(doc) {
 }
 const paid = f => r2((f.paiements || []).reduce((a, p) => a + (+p.montant || 0), 0));
 const PAY_TYPES = { acompte: 'Acompte', partiel: 'Paiement partiel', solde: 'Solde' };
-const payLabel = p => { const t = PAY_TYPES[p.type] || 'Paiement'; const o = (p.objet || '').trim(); return !o ? t : o.toLowerCase().startsWith(t.toLowerCase()) ? o : t + ' · ' + o; };
+const payLabel = p => { const t = PAY_TYPES[p.type] || 'Paiement'; const o = (p.objet || '').trim(); if (p.type && p.type !== 'acompte' && /^acompte/i.test(o)) return t; return !o ? t : o.toLowerCase().startsWith(t.toLowerCase()) ? o : t + ' · ' + o; };
 /* acomptes reçus sur des devis pas encore facturés : comptés dans le CA à leur date d'encaissement */
 const devisAcomptes = () => state.devis.filter(d => !d.factureId && (d.paiements || []).length);
 const avoirsDe = f => (state.avoirs || []).filter(a => a.factureId === f.id);
@@ -1419,19 +1420,22 @@ ACT.paiement = (arg, payId) => {
   doc.paiements = doc.paiements || []; const edit = payId ? doc.paiements.find(p => p.id === payId) : null;
   const ttc = totals(doc).ttc; const resteDoc = () => r2(isD ? ttc - paid(doc) : reste(doc));
   const rst = r2(resteDoc() + (edit ? +edit.montant : 0));
-  const type0 = edit ? (edit.type || 'partiel') : isD ? 'acompte' : doc.paiements.length ? 'solde' : 'solde';
+  const hasAcompte = doc.paiements.some(p => p.type === 'acompte' && p !== edit);
+  const TYPES = Object.entries(PAY_TYPES).filter(([k]) => k !== 'acompte' || !hasAcompte);
+  const type0 = edit ? (edit.type || 'partiel') : isD && !hasAcompte ? 'acompte' : isD ? 'partiel' : 'solde';
+  const SUGG = { acompte: ['Acompte 30 % à la commande', 'Acompte à la commande', 'Acompte 50 % à la signature'], autre: ['1re livraison', '2e livraison', 'Livraison partielle'] };
   const nom = esc(client(doc.clientId)?.nom || '');
   const list = doc.paiements.length ? `<h3 style="margin:18px 0 6px">Déjà reçu</h3><div class="tbl-wrap"><table><tbody>${doc.paiements.map(p => `<tr><td style="white-space:nowrap">${fdate(p.date)}</td><td>${p.type ? `<b>${PAY_TYPES[p.type]}</b>` : 'Paiement'}${p.objet ? `<div class="small muted">${esc(p.objet)}</div>` : ''}<div class="small muted">${esc(p.mode || '')}</div></td><td class="n">${eur(p.montant)}</td><td class="act" style="white-space:nowrap"><button class="btn sm ghost" data-ed="${p.id}">Modifier</button><button class="btn sm ghost danger" data-del="${p.id}" aria-label="Supprimer ce paiement">✕</button></td></tr>`).join('')}</tbody></table></div>` : '';
   openModal({ title: `${edit ? 'Modifier le paiement' : isD ? 'Acompte reçu' : 'Paiement reçu'} — ${isD ? 'devis' : 'facture'} ${esc(doc.numero || '')}`, body: `
     <p class="small muted" style="margin:0 0 12px">${nom} · total ${eur(ttc)} · reste ${eur(rst)}</p>
-    <div class="field"><label>C'est…</label><div class="tabs" id="pType" role="radiogroup">${Object.entries(PAY_TYPES).map(([k, l]) => `<button type="button" role="radio" data-t="${k}" class="${k === type0 ? 'on' : ''}" aria-checked="${k === type0}">${l}</button>`).join('')}</div></div>
+    <div class="field"><label>C'est…</label><div class="tabs" id="pType" role="radiogroup">${TYPES.map(([k, l]) => `<button type="button" role="radio" data-t="${k}" class="${k === type0 ? 'on' : ''}" aria-checked="${k === type0}">${l}</button>`).join('')}</div></div>
     <div class="fg" style="margin-top:12px">
       <div class="field"><label for="pMt">Montant reçu (€)</label><input id="pMt" type="number" step="0.01" min="0" inputmode="decimal" name="montant" value="${edit ? edit.montant : isD ? '' : rst}" placeholder="0,00"></div>
       <div class="field"><label for="pDate">Date d'encaissement</label><input id="pDate" type="date" name="date" value="${edit ? edit.date : today()}"></div>
       <div class="field"><label for="pMode">Mode</label><select id="pMode" name="mode">${['Virement', 'Carte bancaire', 'Espèces', 'Chèque', 'PayPal / Lydia', 'Autre'].map(m => `<option ${edit && edit.mode === m ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
     </div>
     <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap" id="pQuick"><span class="small muted">Raccourcis :</span>${[30, 40, 50].map(x => `<button type="button" class="btn sm" data-pc="${x}">${x} %</button>`).join('')}<button type="button" class="btn sm" data-pc="reste">Tout le reste (${eur(rst)})</button></div>
-    <div class="field" style="margin-top:12px"><label for="pObj">À quoi ça correspond</label><input id="pObj" name="objet" value="${esc(edit ? edit.objet || '' : '')}" placeholder="Ex : acompte 30 % à la commande, 1re livraison, 10 kg sur 20…" list="pObjL"><datalist id="pObjL">${['Acompte à la commande', 'Acompte 30 % à la commande', 'Acompte 50 % à la signature', '1re livraison', '2e livraison', 'Solde à la livraison'].map(o => `<option value="${o}">`).join('')}</datalist></div>
+    <div class="field" style="margin-top:12px"><label for="pObj">À quoi ça correspond</label><input id="pObj" name="objet" value="${esc(edit ? edit.objet || '' : '')}" placeholder="${type0 === 'acompte' ? 'Ex : acompte 30 % à la commande' : 'Facultatif · ex : 1re livraison, 10 kg sur 20…'}" list="pObjL"><datalist id="pObjL">${SUGG[type0 === 'acompte' ? 'acompte' : 'autre'].map(o => `<option value="${o}">`).join('')}</datalist></div>
     <p class="small" id="pApres" style="margin:12px 0 0"></p>
     ${edit ? '' : `<label class="check" style="margin-top:12px"><input type="checkbox" id="pSend" checked> Envoyer ensuite ${isD ? 'le devis' : 'la facture'} à jour au client (« vous avez réglé…, il vous reste… »)</label>`}
     ${list}
@@ -1441,17 +1445,23 @@ ACT.paiement = (arg, payId) => {
       let type = type0; let autoObj = !(edit && edit.objet);
       const mt = $('#pMt', b), obj = $('#pObj', b);
       const after = () => { const v = +mt.value || 0; const left = r2(rst - v); $('#pApres', b).innerHTML = v > 0 ? (left > 0.004 ? `Après ce paiement, il restera <b>${eur(left)}</b> à payer.` : left < -0.004 ? `<span style="color:var(--bad)">C'est ${eur(-left)} de plus que le reste dû.</span>` : `<span style="color:var(--ok)">${isD ? 'Le devis sera entièrement payé.' : 'La facture sera soldée.'}</span>`) : ''; };
-      const setType = t => { type = t; $$('#pType [data-t]', b).forEach(x => { x.classList.toggle('on', x.dataset.t === t); x.setAttribute('aria-checked', x.dataset.t === t); }); if (t === 'solde' && !(+mt.value)) mt.value = rst; after(); };
+      const setType = t => { type = t; $$('#pType [data-t]', b).forEach(x => { x.classList.toggle('on', x.dataset.t === t); x.setAttribute('aria-checked', x.dataset.t === t); }); if (t === 'solde' && !(+mt.value)) mt.value = rst;
+        if (t !== 'acompte' && /^acompte/i.test(obj.value)) { obj.value = ''; autoObj = true; }
+        if (t === 'solde' && autoObj) obj.value = '';
+        $('#pObjL', b).innerHTML = SUGG[t === 'acompte' ? 'acompte' : 'autre'].map(o => `<option value="${o}">`).join('');
+        obj.placeholder = t === 'acompte' ? 'Ex : acompte 30 % à la commande' : 'Facultatif · ex : 1re livraison, 10 kg sur 20…'; after(); };
       $$('#pType [data-t]', b).forEach(x => x.onclick = () => setType(x.dataset.t));
       $$('#pQuick [data-pc]', b).forEach(x => x.onclick = () => { const pc = x.dataset.pc;
-        if (pc === 'reste') { mt.value = rst; setType(doc.paiements.length || isD ? 'solde' : 'solde'); if (autoObj) obj.value = doc.paiements.length ? 'Solde' : ''; }
-        else { mt.value = r2(ttc * pc / 100); setType('acompte'); if (autoObj) obj.value = `Acompte ${pc} % à la commande`; } after(); });
+        if (pc === 'reste') { mt.value = rst; setType('solde'); }
+        else { mt.value = r2(ttc * pc / 100); const premier = !hasAcompte && !doc.paiements.some(p => p !== edit);
+          if (type === 'acompte' || (premier && type === 'solde')) { setType('acompte'); if (autoObj) obj.value = `Acompte ${pc} % à la commande`; } else if (type === 'solde') setType('partiel'); } after(); });
       obj.oninput = () => { autoObj = !obj.value; }; mt.oninput = after; after();
       $$('[data-ed]', b).forEach(x => x.onclick = () => { closeModal(); ACT.paiement(arg, x.dataset.ed); });
       $$('[data-del]', b).forEach(x => x.onclick = () => { const p = doc.paiements.find(q => q.id === x.dataset.del); confirmBox(`Supprimer le paiement de ${eur(p.montant)} du ${fdate(p.date)} ?`, () => { doc.paiements = doc.paiements.filter(q => q !== p); if (!isD && reste(doc) > 0.004) doc.merciPending = false; save(); closeModal(); render(); toast('Paiement supprimé'); ACT.paiement(arg); }, 'Supprimer'); });
       $('[data-close2]', b).onclick = closeModal;
       $('[data-ok]', b).onclick = () => { const v = formData(b); if (!(v.montant > 0)) return toast('Indique le montant reçu');
-        const rec = { id: edit ? edit.id : uid(), date: v.date || today(), montant: r2(v.montant), mode: v.mode, type, objet: (v.objet || '').trim() };
+        let objet = (v.objet || '').trim(); if (type !== 'acompte' && /^acompte/i.test(objet)) objet = '';
+        const rec = { id: edit ? edit.id : uid(), date: v.date || today(), montant: r2(v.montant), mode: v.mode, type, objet };
         if (edit) Object.assign(edit, rec); else doc.paiements.push(rec);
         const send = !edit && !!$('#pSend', b)?.checked;
         const full = !isD && reste(doc) <= 0.004; if (full && !edit) doc.merciPending = true; save(); closeModal(); render();
